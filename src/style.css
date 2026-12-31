@@ -13,4 +13,5 @@ body {
 
 canvas {
   display: block;
+  -webkit-touch-callout: none;
 }

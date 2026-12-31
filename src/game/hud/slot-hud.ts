@@ -1,28 +1,15 @@
 import type { gsap } from 'gsap';
 import { Container, Graphics, type Text } from 'pixi.js';
-import { GameMode } from '../api/spin-result';
-import { SpinButtonState, type SpinControls } from '../spin-controller';
+import type { AutoSpinCount, SpinControls } from '../spin-controller';
 import { Button, uiText } from '../ui/controls';
 import { createWinCounter, creditsFormat } from '../ui/win-counter';
+import { AutoSpinMenu } from './auto-spin-menu';
+import { SpinButton } from './spin-button';
 
 const width = 744;
 const height = 76;
 const betX = 340;
 const freeSpinsBetX = 286;
-
-const spinLabel = 'Spin';
-const presentingLabels = {
-  [GameMode.Base]: spinLabel,
-  [GameMode.FreeSpins]: 'Free Spin',
-};
-
-const spinLabels = {
-  [SpinButtonState.Ready]: spinLabel,
-  [SpinButtonState.QuickStop]: 'Quick Stop',
-  [SpinButtonState.Stopping]: 'Stopping…',
-  [SpinButtonState.Retry]: 'Try again',
-  [SpinButtonState.InsufficientBalance]: 'Low balance',
-};
 
 function hudField(label: string, value: Text, x: number): Container {
   const field = new Container();
@@ -41,17 +28,15 @@ export class SlotHud extends Container {
   private readonly balance = uiText('', 24, 0xffffff, true);
   private readonly bet = uiText('', 24, 0xffffff, true);
   private readonly betField = hudField('Bet', this.bet, betX);
-  private readonly bonusStats = new Container();
-  private readonly spinsLeft = uiText('', 24, 0xffffff, true);
   private readonly totalWin = uiText('', 24, 0xffe2a6, true);
+  private readonly totalWinField = hudField('Total Win', this.totalWin, 390);
   private readonly win = uiText('0', 24, 0xffe2a6, true);
   private winTarget = 0;
   private winCounter?: gsap.core.Timeline;
   private readonly decreaseBet = new Button('−', 'Decrease bet', 56);
   private readonly increaseBet = new Button('+', 'Increase bet', 56);
-  private readonly spin = new Button(spinLabel, spinLabel, 168, {
-    accent: true,
-  });
+  private readonly spin = new SpinButton();
+  private readonly autoSpinMenu = new AutoSpinMenu();
 
   constructor() {
     super();
@@ -62,16 +47,16 @@ export class SlotHud extends Container {
     const background = new Graphics()
       .roundRect(0, 0, width, height, 12)
       .fill(0x20283a);
-    this.bonusStats.visible = false;
-    this.bonusStats.addChild(
-      hudField('Free spins left', this.spinsLeft, 66),
-      hudField('Total Win', this.totalWin, 390),
-    );
+    this.totalWinField.visible = false;
 
     this.paytable.position.set(12, 8);
     this.decreaseBet.position.set(244, 8);
     this.increaseBet.position.set(380, 8);
     this.spin.position.set(564, 8);
+    this.autoSpinMenu.position.set(
+      this.spin.x + this.spin.width / 2,
+      this.spin.y - 10,
+    );
 
     this.addChild(
       background,
@@ -80,21 +65,35 @@ export class SlotHud extends Container {
       this.betField,
       this.decreaseBet,
       this.increaseBet,
-      this.bonusStats,
+      this.totalWinField,
       hudField('Win', this.win, 500),
       this.spin,
+      this.autoSpinMenu,
     );
   }
 
   bindControls(
-    onSpin: () => void,
+    onSpin: (count?: AutoSpinCount) => void,
     onBetChange: (direction: -1 | 1) => void,
     onPaytable: () => void,
   ): void {
     this.paytable.on('pointertap', onPaytable);
     this.decreaseBet.on('pointertap', () => onBetChange(-1));
     this.increaseBet.on('pointertap', () => onBetChange(1));
-    this.spin.on('pointertap', onSpin);
+    this.autoSpinMenu.onSelect = onSpin;
+    this.spin.bind(
+      () => {
+        if (this.autoSpinMenu.visible) this.closeAutoSpinMenu();
+        else onSpin();
+      },
+      () => {
+        this.autoSpinMenu.visible = true;
+      },
+    );
+  }
+
+  closeAutoSpinMenu(): void {
+    this.autoSpinMenu.visible = false;
   }
 
   setWinCounterPaused(paused: boolean): void {
@@ -120,19 +119,18 @@ export class SlotHud extends Container {
   }
 
   private updateFreeSpins(freeSpins: SpinControls['freeSpins']): void {
-    this.bonusStats.visible = freeSpins !== null;
-    this.paytable.visible = !freeSpins;
+    this.totalWinField.visible = freeSpins !== null;
     this.decreaseBet.visible = !freeSpins;
     this.increaseBet.visible = !freeSpins;
     this.betField.x = freeSpins ? freeSpinsBetX : betX;
 
     if (freeSpins) {
-      this.spinsLeft.text = `${freeSpins.remaining} / ${freeSpins.total}`;
       this.totalWin.text = creditsFormat.format(freeSpins.totalWin);
     }
   }
 
   updateControls(controls: SpinControls): void {
+    this.closeAutoSpinMenu();
     this.balance.text = creditsFormat.format(controls.balance);
     this.bet.text = creditsFormat.format(controls.bet);
     this.updateFreeSpins(controls.freeSpins);
@@ -140,11 +138,6 @@ export class SlotHud extends Container {
     this.paytable.setEnabled(controls.canOpenPaytable);
     this.decreaseBet.setEnabled(controls.canDecreaseBet);
     this.increaseBet.setEnabled(controls.canIncreaseBet);
-    const label =
-      controls.buttonState === SpinButtonState.Presenting
-        ? presentingLabels[controls.mode]
-        : spinLabels[controls.buttonState];
-    this.spin.setLabel(label);
-    this.spin.setEnabled(controls.canPressSpin);
+    this.spin.update(controls);
   }
 }

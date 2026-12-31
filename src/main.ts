@@ -71,6 +71,9 @@ async function start(): Promise<void> {
   hud.position.set((slotWidth - hud.width) / 2, reelAreaHeight);
   scene.addChild(grid, hud);
   app.stage.addChild(scene, viewStack);
+  app.stage.eventMode = 'static';
+  app.stage.hitArea = app.screen;
+  app.stage.on('pointertap', () => hud.closeAutoSpinMenu());
 
   const slotHeight = reelAreaHeight + hud.height + bottomPadding;
   const fitScene = (width: number, height: number): void => {
@@ -85,6 +88,9 @@ async function start(): Promise<void> {
 
   app.renderer.on('resize', fitScene);
   fitScene(app.screen.width, app.screen.height);
+  app.canvas.addEventListener('contextmenu', (event) => {
+    if (event.pointerType === 'touch') event.preventDefault();
+  });
   host.append(app.canvas);
 
   const controller = new SpinController<Texture>(
@@ -102,15 +108,16 @@ async function start(): Promise<void> {
       stopSpin: (plan) => grid.stopSpin(plan),
       accelerateStop: () => grid.accelerateStop(),
       cancelRolling: () => grid.cancelRolling(),
-      presentResult: (result) => presentation.present(result),
+      presentResult: (result, autoSpin) =>
+        presentation.present(result, autoSpin),
     },
     initialBalance,
   );
 
   hud.updateControls(controller.controls);
   hud.bindControls(
-    () => {
-      void controller.spin().catch((error: unknown) => {
+    (count) => {
+      void controller.spin(count).catch((error: unknown) => {
         console.error('Spin failed.', error);
       });
     },

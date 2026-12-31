@@ -5,8 +5,12 @@ import { GameMode, type SpinResult } from './api/spin-result';
 const betLevels = [25, 50, 100, 200, 500];
 const initialBet = 100;
 
+export const autoSpinCounts = [10, 25, 50, 100] as const;
+export type AutoSpinCount = (typeof autoSpinCounts)[number];
+
 export enum SpinButtonState {
   Ready = 'ready',
+  AutoSpin = 'auto-spin',
   QuickStop = 'quick-stop',
   Stopping = 'stopping',
   Presenting = 'presenting',
@@ -25,6 +29,7 @@ type SpinState =
 export interface SpinControls {
   readonly mode: GameMode;
   readonly freeSpins: SpinResult['freeSpins'];
+  readonly autoSpinsRemaining: number;
   readonly balance: number;
   readonly bet: number;
   readonly win: number;
@@ -42,13 +47,14 @@ interface SpinView<TSymbol> {
   stopSpin(plan: SpinPlan<TSymbol>): Promise<void>;
   accelerateStop(): void;
   cancelRolling(): void;
-  presentResult(result: SpinResult): Promise<void>;
+  presentResult(result: SpinResult, autoSpin: boolean): Promise<void>;
 }
 
 export class SpinController<TSymbol> {
   private betIndex = betLevels.indexOf(initialBet);
   private win = 0;
   private freeSpins: SpinResult['freeSpins'] = null;
+  private autoSpinsRemaining = 0;
   private state: SpinState = { phase: 'Idle' };
   private quickStopRequested = false;
 
@@ -75,11 +81,14 @@ export class SpinController<TSymbol> {
         return SpinButtonState.Ready;
       case 'Spinning':
       case 'Stopping':
-        return this.quickStopRequested
-          ? SpinButtonState.Stopping
+        if (this.quickStopRequested) return SpinButtonState.Stopping;
+        return this.autoSpinsRemaining > 0
+          ? SpinButtonState.AutoSpin
           : SpinButtonState.QuickStop;
       case 'PresentResult':
-        return SpinButtonState.Presenting;
+        return this.autoSpinsRemaining > 0
+          ? SpinButtonState.AutoSpin
+          : SpinButtonState.Presenting;
       case 'RequestFailed':
       case 'PresentationFailed':
         return SpinButtonState.Retry;
@@ -98,6 +107,7 @@ export class SpinController<TSymbol> {
     return {
       mode: this.mode,
       freeSpins: this.freeSpins,
+      autoSpinsRemaining: this.autoSpinsRemaining,
       balance: this.balance,
       bet,
       win: this.win,
@@ -107,6 +117,7 @@ export class SpinController<TSymbol> {
       buttonState,
       canPressSpin:
         buttonState === SpinButtonState.Ready ||
+        buttonState === SpinButtonState.AutoSpin ||
         buttonState === SpinButtonState.QuickStop ||
         buttonState === SpinButtonState.Retry,
     };
@@ -123,12 +134,19 @@ export class SpinController<TSymbol> {
     this.transitionTo({ phase: 'Idle' });
   }
 
-  async spin(): Promise<void> {
+  async spin(count?: AutoSpinCount): Promise<void> {
     const { bet, buttonState, canPressSpin } = this.controls;
     if (!canPressSpin) return;
 
-    if (buttonState === SpinButtonState.QuickStop) {
-      this.quickStopRequested = true;
+    if (count !== undefined) {
+      if (buttonState !== SpinButtonState.Ready) return;
+      this.autoSpinsRemaining = count;
+    } else if (
+      buttonState === SpinButtonState.QuickStop ||
+      buttonState === SpinButtonState.AutoSpin
+    ) {
+      this.autoSpinsRemaining = 0;
+      this.quickStopRequested = this.state.phase !== 'PresentResult';
       this.view.updateControls(this.controls);
       if (this.state.phase === 'Stopping') {
         this.view.accelerateStop();
@@ -137,9 +155,17 @@ export class SpinController<TSymbol> {
     }
 
     do {
+      const paid = this.mode === GameMode.Base;
       await this.playRound(bet);
-    } while (this.mode === GameMode.FreeSpins);
+      if (paid && this.autoSpinsRemaining > 0) {
+        this.autoSpinsRemaining--;
+      }
+    } while (
+      this.mode === GameMode.FreeSpins ||
+      (this.autoSpinsRemaining > 0 && this.balance >= bet)
+    );
 
+    this.autoSpinsRemaining = 0;
     this.transitionTo({ phase: 'Idle' });
   }
 
@@ -166,8 +192,9 @@ export class SpinController<TSymbol> {
         this.freeSpins = result.freeSpins;
       }
       this.transitionTo({ phase: 'PresentResult' });
-      await this.view.presentResult(result);
+      await this.view.presentResult(result, this.autoSpinsRemaining > 0);
     } catch (error) {
+      this.autoSpinsRemaining = 0;
       const reelsStopped = this.state.phase === 'PresentResult';
       if (!reelsStopped) {
         this.view.cancelRolling();
