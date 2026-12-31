@@ -2,6 +2,8 @@ import { gsap } from 'gsap';
 import { Container, Graphics, type Sprite } from 'pixi.js';
 import { symbolSize } from './reel';
 
+const linePauseSeconds = 0.3;
+
 class WinFrame extends Container {
   private readonly clip = new Graphics()
     .rect(0, 0, symbolSize, symbolSize)
@@ -43,52 +45,92 @@ class WinFrame extends Container {
 
 export class WinHighlight {
   private readonly frames: WinFrame[] = [];
+  private readonly active = new Map<Sprite, WinFrame>();
+  private timeline: gsap.core.Timeline | null = null;
 
-  async play(winners: Sprite[], others: Sprite[]): Promise<void> {
-    if (!winners.length) {
+  private frameFor(symbol: Sprite): WinFrame {
+    const active = this.active.get(symbol);
+    if (active) {
+      return active;
+    }
+
+    const frame = (this.frames[this.active.size] ??= new WinFrame());
+    frame.attach(symbol);
+    this.active.set(symbol, frame);
+    return frame;
+  }
+
+  private appendHighlight(
+    timeline: gsap.core.Timeline,
+    symbols: Sprite[],
+  ): void {
+    const end = timeline.duration();
+    const start = end > 0 ? end + linePauseSeconds : 0;
+    const borders = symbols.map((symbol) => this.frameFor(symbol).border);
+    const scales = symbols.map((symbol) => symbol.scale);
+    timeline
+      .to(borders, { alpha: 1, duration: 0.15 }, start)
+      .to(scales, { x: 1.12, y: 1.12, duration: 0.22 }, '<')
+      .to(symbols, { angle: -3, duration: 0.22 }, '<')
+      .to(symbols, { angle: 3, duration: 0.28, repeat: 1, yoyo: true })
+      .to(symbols, { angle: 0, duration: 0.22 })
+      .to(scales, { x: 1, y: 1, duration: 0.22 }, '<')
+      .to(borders, { alpha: 0, duration: 0.22 }, '<');
+  }
+
+  async play(lines: Sprite[][]): Promise<void> {
+    this.stop();
+    const winningLines = lines.filter((line) => line.length > 0);
+    if (!winningLines.length) {
       return;
     }
 
-    while (this.frames.length < winners.length) {
-      this.frames.push(new WinFrame());
-    }
-
+    const defaults = { ease: 'sine.inOut' };
+    const timeline = gsap.timeline({ paused: true, defaults });
+    this.timeline = timeline;
     try {
-      const borders = winners.map((symbol, index) => {
-        const frame = this.frames[index];
-        frame.attach(symbol);
-        return frame.border;
-      });
-      const scales = winners.map((symbol) => symbol.scale);
-
-      await new Promise<void>((resolve, reject) => {
-        const timeline = gsap.timeline({
-          defaults: { ease: 'sine.inOut' },
-          onComplete: resolve,
-          onInterrupt: () => reject(new Error('Win highlight interrupted.')),
-        });
-
-        timeline
-          .to(borders, { alpha: 1, duration: 0.15 }, 0)
-          .to(scales, { x: 1.12, y: 1.12, duration: 0.22 }, 0)
-          .to(winners, { angle: -3, duration: 0.22 }, 0)
-          .to(winners, { angle: 3, duration: 0.28, repeat: 1, yoyo: true })
-          .addLabel('restore')
-          .to(winners, { angle: 0, duration: 0.22 }, 'restore')
-          .to(scales, { x: 1, y: 1, duration: 0.22 }, 'restore')
-          .to(borders, { alpha: 0, duration: 0.22 }, 'restore');
-
-        if (others.length) {
-          timeline
-            .to(others, { alpha: 0.38, duration: 0.18 }, 0)
-            .to(others, { alpha: 1, duration: 0.22 }, 'restore');
-        }
-      });
-    } finally {
-      winners.forEach((symbol, index) => this.frames[index].detach(symbol));
-      for (const symbol of others) {
-        symbol.alpha = 1;
+      const showAll = winningLines.length > 1;
+      if (showAll) {
+        this.appendHighlight(timeline, [...new Set(winningLines.flat())]);
       }
+
+      const loop = gsap.timeline({
+        repeat: -1,
+        repeatDelay: linePauseSeconds,
+        defaults,
+      });
+      timeline.add(loop, showAll ? timeline.duration() + linePauseSeconds : 0);
+      for (const symbols of winningLines) {
+        this.appendHighlight(loop, symbols);
+      }
+
+      // Finish the first pass before the pause between loops.
+      await new Promise<void>((resolve, reject) => {
+        loop.call(() => {
+          if (loop.iteration() === 1) {
+            timeline.eventCallback('onInterrupt', null);
+            resolve();
+          }
+        });
+        timeline.eventCallback('onInterrupt', () => {
+          reject(new Error('Win highlight interrupted.'));
+        });
+        timeline.play();
+      });
+    } catch (error) {
+      if (this.timeline === timeline) {
+        this.stop();
+      }
+      throw error;
     }
+  }
+
+  stop(): void {
+    this.timeline?.kill();
+    this.timeline = null;
+    for (const [symbol, frame] of this.active) {
+      frame.detach(symbol);
+    }
+    this.active.clear();
   }
 }

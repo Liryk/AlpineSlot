@@ -4,6 +4,7 @@ import type { SpinPlan } from './spin-plan';
 import { WinHighlight } from './win-highlight';
 
 const viewportPadding = 24;
+type Cell = readonly [reel: number, row: number];
 
 export class ReelGrid extends Container {
   private readonly reels: Reel[];
@@ -25,9 +26,11 @@ export class ReelGrid extends Container {
     });
 
     this.addChild(...this.reels);
+    this.once('destroyed', () => this.winHighlight.stop());
   }
 
   startSpin(): void {
+    this.winHighlight.stop();
     const count = this.rollingTextures.length;
     const stride = count / this.reels.length;
 
@@ -59,18 +62,18 @@ export class ReelGrid extends Container {
   }
 
   cancelRolling(): void {
+    this.winHighlight.stop();
     for (const reel of this.reels) {
       reel.cancelRolling();
     }
   }
 
-  highlightSymbols(
-    positions: readonly (readonly [reel: number, row: number])[],
-  ): Promise<void> {
+  highlightLines(lines: readonly (readonly Cell[])[]): Promise<void> {
     const symbols = this.reels.map((reel) => reel.visibleSymbols);
-    const winners = new Set(positions.map(([reel, row]) => symbols[reel][row]));
-    const others = symbols.flat().filter((symbol) => !winners.has(symbol));
-    return this.winHighlight.play([...winners], others);
+    const winners = lines.map((line) =>
+      line.map(([reel, row]) => symbols[reel][row]),
+    );
+    return this.winHighlight.play(winners);
   }
 
   fit(viewportWidth: number, viewportHeight: number): void {

@@ -1,6 +1,7 @@
 import type { SpinApi, SpinRequest } from '../../game/api/spin-api';
 import type { SpinResult } from '../../game/api/spin-result';
 import anticipation from './anticipation.json';
+import multipleWin from './multiple-win.json';
 import noWin from './no-win.json';
 import singleWin from './single-win.json';
 
@@ -16,6 +17,7 @@ const fixtureBet = 100;
 const outcomes = [
   noWin,
   singleWin,
+  multipleWin,
   anticipation,
 ] as unknown as readonly BaseOutcome[];
 

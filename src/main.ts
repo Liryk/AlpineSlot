@@ -33,7 +33,7 @@ async function start(): Promise<void> {
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
   const presentation = new ResultPresentation({
-    highlightSymbols: (positions) => grid.highlightSymbols(positions),
+    highlightLines: (lines) => grid.highlightLines(lines),
     highlightWin: () => hud.highlightWin(),
   });
   const scene = new Container();
