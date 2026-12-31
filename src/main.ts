@@ -60,21 +60,22 @@ async function start(): Promise<void> {
   fitScene(app.screen.width, app.screen.height);
   host.append(app.canvas);
 
-  const controller = new SpinController(
+  const controller = new SpinController<Texture>(
     new MockSpinApi(initialBalance),
     {
       updateControls: (controls) => hud.updateControls(controls),
       startSpin: () => grid.startSpin(),
-      async present(result) {
+      async prepareStop(result) {
         const plan = planBuilder.build(result);
-        const stops = await Promise.all(
+        return Promise.all(
           plan.map(async (stop) => ({
             ...stop,
             symbols: await loadSymbols(stop.symbols),
           })),
         );
-        await grid.stopSpin(stops);
       },
+      stopSpin: (plan) => grid.stopSpin(plan),
+      cancelRolling: () => grid.cancelRolling(),
     },
     initialBalance,
   );
@@ -83,9 +84,7 @@ async function start(): Promise<void> {
   hud.bindControls(
     () => {
       void controller.spin().catch((error: unknown) => {
-        grid.cancelRolling();
         console.error('Spin failed.', error);
-        hud.showSpinFailure();
       });
     },
     (direction) => controller.changeBet(direction),
