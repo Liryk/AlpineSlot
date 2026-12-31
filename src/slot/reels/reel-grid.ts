@@ -1,0 +1,57 @@
+import { Container, type Texture } from 'pixi.js';
+import { Reel, symbolGap, symbolSize } from './reel';
+
+const viewportPadding = 24;
+const stopStagger = 0.18;
+
+export class ReelGrid extends Container {
+  private readonly reels: Reel[];
+
+  constructor(reels: readonly (readonly Texture[])[]) {
+    super();
+
+    const rollingTextures = [...new Set(reels.flat())];
+    const step = symbolSize + symbolGap;
+
+    this.reels = reels.map((textures, index) => {
+      const reel = new Reel(textures, rollingTextures);
+      reel.x = index * step;
+      return reel;
+    });
+
+    this.addChild(...this.reels);
+  }
+
+  startSpin(): void {
+    for (const reel of this.reels) {
+      reel.start();
+    }
+  }
+
+  async stopSpin(textures: readonly (readonly Texture[])[]): Promise<void> {
+    await Promise.all(
+      this.reels.map((reel, index) =>
+        reel.stop(textures[index], index * stopStagger),
+      ),
+    );
+  }
+
+  cancelRolling(): void {
+    for (const reel of this.reels) {
+      reel.cancelRolling();
+    }
+  }
+
+  fit(viewportWidth: number, viewportHeight: number): void {
+    const { width, height } = this.getLocalBounds();
+    const availableWidth = Math.max(0, viewportWidth - viewportPadding * 2);
+    const availableHeight = Math.max(0, viewportHeight - viewportPadding * 2);
+    const scale = Math.min(availableWidth / width, availableHeight / height);
+
+    this.scale.set(scale);
+    this.position.set(
+      (viewportWidth - width * scale) / 2,
+      (viewportHeight - height * scale) / 2,
+    );
+  }
+}

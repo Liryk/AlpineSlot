@@ -1,0 +1,14 @@
+{
+  "mode": "BASE",
+  "reels": [
+    ["Q", "A", "K"],
+    ["J", "10", "J"],
+    ["J", "K", "Q"],
+    ["A", "10", "J"],
+    ["10", "K", "Q"]
+  ],
+  "win": 0,
+  "winType": "NONE",
+  "winLines": [],
+  "freeSpins": null
+}
