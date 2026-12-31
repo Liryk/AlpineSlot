@@ -1,11 +1,11 @@
-import { gsap } from 'gsap';
+import type { gsap } from 'gsap';
 import { Container, Graphics } from 'pixi.js';
 import type { SpinControls } from '../spin-controller';
 import { Button, uiText } from '../ui/controls';
+import { createWinCounter, creditsFormat } from '../ui/win-counter';
 
 const width = 744;
 const height = 76;
-const creditsFormat = new Intl.NumberFormat('en');
 
 const spinLabels = {
   ready: 'Spin',
@@ -24,7 +24,7 @@ export class SlotHud extends Container {
   private readonly bet = uiText('', 24, 0xffffff, true);
   private readonly win = uiText('0', 24, 0xffe2a6, true);
   private winTarget = 0;
-  private winTween?: gsap.core.Tween;
+  private winCounter?: gsap.core.Timeline;
   private readonly decreaseBet = new Button('−', 'Decrease bet', 56);
   private readonly increaseBet = new Button('+', 'Increase bet', 56);
   private readonly spin = new Button('Spin', 'Spin', 168, { accent: true });
@@ -32,7 +32,7 @@ export class SlotHud extends Container {
   constructor() {
     super();
     this.once('destroyed', () => {
-      this.winTween?.kill();
+      this.winCounter?.kill();
     });
 
     const background = new Graphics()
@@ -82,24 +82,16 @@ export class SlotHud extends Container {
   private updateWin(amount: number): void {
     if (amount === this.winTarget) return;
 
-    this.winTween?.kill();
-    this.winTween = undefined;
+    this.winCounter?.kill();
     this.winTarget = amount;
-    this.win.text = '0';
-    if (amount === 0) return;
+    if (amount === 0) {
+      this.winCounter = undefined;
+      this.win.text = '0';
+      return;
+    }
 
-    const counter = { value: 0 };
-    this.winTween = gsap.to(counter, {
-      value: amount,
-      duration: 1,
-      ease: 'sine.out',
-      onUpdate: () => {
-        this.win.text = creditsFormat.format(Math.floor(counter.value));
-      },
-      onComplete: () => {
-        this.winTween = undefined;
-      },
-    });
+    this.winCounter = createWinCounter(this.win, amount, 0.5);
+    this.winCounter.play();
   }
 
   updateControls(controls: SpinControls): void {

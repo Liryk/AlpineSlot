@@ -1,9 +1,11 @@
+import type { gsap } from 'gsap';
 import { Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import { Popup } from '../core/views/popup';
-
-const creditsFormat = new Intl.NumberFormat('en');
+import { createWinCounter, creditsFormat } from './ui/win-counter';
 
 export class WinPopup extends Popup {
+  private readonly counter: gsap.core.Timeline;
+
   constructor(texture: Texture, win: number) {
     super();
 
@@ -12,7 +14,6 @@ export class WinPopup extends Popup {
     banner.scale.set(648 / texture.width);
 
     const amount = new Text({
-      text: creditsFormat.format(win),
       anchor: 0.5,
       resolution: 2,
       style: {
@@ -26,6 +27,10 @@ export class WinPopup extends Popup {
     // Both banners have the centre of their amount panel at 81% of the height.
     amount.y = banner.height * 0.31;
     this.addChild(banner, amount);
+    this.counter = createWinCounter(amount, win, 2);
+    this.once('destroyed', () => {
+      this.counter.kill();
+    });
 
     this.hitArea = new Rectangle(-396, -296, 792, 592);
     this.eventMode = 'static';
@@ -33,7 +38,17 @@ export class WinPopup extends Popup {
     this.cursor = 'pointer';
     this.accessible = true;
     this.accessibleType = 'button';
-    this.accessibleTitle = `Won ${amount.text} credits. Continue`;
+    this.accessibleTitle = `Won ${creditsFormat.format(win)} credits. Continue`;
     this.on('pointertap', () => this.finish());
+  }
+
+  override open(): Promise<void> {
+    this.counter.play();
+    return super.open();
+  }
+
+  override close(): Promise<void> {
+    this.counter.kill();
+    return super.close();
   }
 }
