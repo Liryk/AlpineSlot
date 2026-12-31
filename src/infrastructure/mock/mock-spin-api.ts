@@ -1,6 +1,8 @@
 import type { SpinApi, SpinRequest } from '../../game/api/spin-api';
 import type { SpinResult } from '../../game/api/spin-result';
 import anticipation from './anticipation.json';
+import bigWin from './big-win.json';
+import megaWin from './mega-win.json';
 import multipleWin from './multiple-win.json';
 import noWin from './no-win.json';
 import singleWin from './single-win.json';
@@ -19,6 +21,8 @@ const outcomes = [
   singleWin,
   multipleWin,
   anticipation,
+  bigWin,
+  megaWin,
 ] as unknown as readonly BaseOutcome[];
 
 export class MockSpinApi implements SpinApi {

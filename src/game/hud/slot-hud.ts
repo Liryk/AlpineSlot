@@ -22,13 +22,18 @@ export class SlotHud extends Container {
   });
   private readonly balance = uiText('', 24, 0xffffff, true);
   private readonly bet = uiText('', 24, 0xffffff, true);
-  private readonly win = uiText('', 24, 0xffe2a6, true);
+  private readonly win = uiText('0', 24, 0xffe2a6, true);
+  private winTarget = 0;
+  private winTween?: gsap.core.Tween;
   private readonly decreaseBet = new Button('−', 'Decrease bet', 56);
   private readonly increaseBet = new Button('+', 'Increase bet', 56);
   private readonly spin = new Button('Spin', 'Spin', 168, { accent: true });
 
   constructor() {
     super();
+    this.once('destroyed', () => {
+      this.winTween?.kill();
+    });
 
     const background = new Graphics()
       .roundRect(0, 0, width, height, 12)
@@ -74,28 +79,33 @@ export class SlotHud extends Container {
     this.spin.on('pointertap', onSpin);
   }
 
-  highlightWin(): Promise<void> {
-    return new Promise<void>((resolve, reject) => {
-      gsap.to(this.win.scale, {
-        x: 1.15,
-        y: 1.15,
-        duration: 0.15,
-        ease: 'sine.inOut',
-        repeat: 1,
-        yoyo: true,
-        onComplete: resolve,
-        onInterrupt: () => {
-          this.win.scale.set(1);
-          reject(new Error('Win highlight interrupted.'));
-        },
-      });
+  private updateWin(amount: number): void {
+    if (amount === this.winTarget) return;
+
+    this.winTween?.kill();
+    this.winTween = undefined;
+    this.winTarget = amount;
+    this.win.text = '0';
+    if (amount === 0) return;
+
+    const counter = { value: 0 };
+    this.winTween = gsap.to(counter, {
+      value: amount,
+      duration: 1,
+      ease: 'sine.out',
+      onUpdate: () => {
+        this.win.text = creditsFormat.format(Math.floor(counter.value));
+      },
+      onComplete: () => {
+        this.winTween = undefined;
+      },
     });
   }
 
   updateControls(controls: SpinControls): void {
     this.balance.text = creditsFormat.format(controls.balance);
     this.bet.text = creditsFormat.format(controls.bet);
-    this.win.text = creditsFormat.format(controls.win);
+    this.updateWin(controls.win);
     this.paytable.setEnabled(controls.canOpenPaytable);
     this.decreaseBet.setEnabled(controls.canDecreaseBet);
     this.increaseBet.setEnabled(controls.canIncreaseBet);

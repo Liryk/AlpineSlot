@@ -41,7 +41,6 @@ async function start(): Promise<void> {
   const hud = new SlotHud();
   const presentation = new ResultPresentation({
     highlightLines: (lines) => grid.highlightLines(lines),
-    highlightWin: () => hud.highlightWin(),
   });
   const scene = new Container();
   const viewStack = new ViewStack(scene);

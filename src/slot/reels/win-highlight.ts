@@ -78,7 +78,7 @@ export class WinHighlight {
       .to(borders, { alpha: 0, duration: 0.22 }, '<');
   }
 
-  async play(lines: Sprite[][]): Promise<void> {
+  play(lines: Sprite[][]): void {
     this.stop();
     const winningLines = lines.filter((line) => line.length > 0);
     if (!winningLines.length) {
@@ -104,23 +104,9 @@ export class WinHighlight {
         this.appendHighlight(loop, symbols);
       }
 
-      // Finish the first pass before the pause between loops.
-      await new Promise<void>((resolve, reject) => {
-        loop.call(() => {
-          if (loop.iteration() === 1) {
-            timeline.eventCallback('onInterrupt', null);
-            resolve();
-          }
-        });
-        timeline.eventCallback('onInterrupt', () => {
-          reject(new Error('Win highlight interrupted.'));
-        });
-        timeline.play();
-      });
+      timeline.play();
     } catch (error) {
-      if (this.timeline === timeline) {
-        this.stop();
-      }
+      this.stop();
       throw error;
     }
   }
