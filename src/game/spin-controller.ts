@@ -119,9 +119,10 @@ export class SpinController<TSymbol> {
       this.view.startSpin();
       result ??= await this.api.spin({ requestId: crypto.randomUUID(), bet });
       const plan = this.view.prepareStop(result);
+      const queuedQuickStop = this.quickStopRequested;
       this.transitionTo({ phase: 'Stopping' });
       const stopped = this.view.stopSpin(plan);
-      if (this.quickStopRequested) {
+      if (queuedQuickStop) {
         this.view.accelerateStop();
       }
       await stopped;
