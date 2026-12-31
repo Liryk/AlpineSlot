@@ -37,6 +37,12 @@ export class ReelGrid extends Container {
     );
   }
 
+  accelerateStop(): void {
+    for (const reel of this.reels) {
+      reel.accelerateStop();
+    }
+  }
+
   cancelRolling(): void {
     for (const reel of this.reels) {
       reel.cancelRolling();

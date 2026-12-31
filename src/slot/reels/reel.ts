@@ -1,6 +1,10 @@
 import { gsap } from 'gsap';
 import { BlurFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
-import { brakingSeconds, reboundSeconds } from './reel-timing';
+import {
+  brakingSeconds,
+  quickStopTimeScale,
+  reboundSeconds,
+} from './reel-timing';
 
 export const symbolSize = 144;
 export const symbolGap = 6;
@@ -18,6 +22,7 @@ export class Reel extends Container {
   });
   private readonly symbols: Sprite[];
   private settledTextures: readonly Texture[];
+  private stopTimeline: gsap.core.Timeline | null = null;
   private rollingIndex = 0;
 
   constructor(
@@ -60,6 +65,10 @@ export class Reel extends Container {
   }
 
   stop(textures: readonly Texture[], delay: number): Promise<void> {
+    if (this.stopTimeline) {
+      throw new Error('Reel is already stopping.');
+    }
+
     const motion = { progress: 0 };
     let distance = 0;
     let advanced = 0;
@@ -68,9 +77,20 @@ export class Reel extends Container {
     const nextTexture = (): Texture =>
       nextRow >= 0 ? textures[nextRow--] : this.nextRollingTexture();
 
-    return new Promise<void>((resolve) => {
-      gsap
-        .timeline({ delay, onComplete: resolve })
+    return new Promise<void>((resolve, reject) => {
+      this.stopTimeline = gsap.timeline({
+        delay,
+        onComplete: () => {
+          this.stopTimeline = null;
+          resolve();
+        },
+        onInterrupt: () => {
+          this.stopTimeline = null;
+          reject(new Error('Reel stop cancelled.'));
+        },
+      });
+
+      this.stopTimeline
         .to(motion, {
           progress: 1,
           duration: brakingSeconds,
@@ -101,7 +121,21 @@ export class Reel extends Container {
     });
   }
 
+  accelerateStop(): void {
+    const timeline = this.stopTimeline;
+    if (!timeline) {
+      return;
+    }
+
+    // Skip the initial delay without rewinding a reel already braking.
+    if (timeline.time() === 0) {
+      timeline.restart(false);
+    }
+    timeline.timeScale(quickStopTimeScale);
+  }
+
   cancelRolling(): void {
+    this.stopTimeline?.kill();
     gsap.ticker.remove(this.roll);
     this.strip.filters = null;
     this.setTextures(this.settledTextures);
