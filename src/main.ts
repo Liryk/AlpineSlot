@@ -7,6 +7,7 @@ import { ResultPresentation } from './game/result-presentation';
 import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
 import { SymbolTextures } from './game/symbol-textures';
+import { WinPopup } from './game/win-popup';
 import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
 import initialReels from './game/initial-reels.json';
 import { ReelGrid } from './slot/reels/reel-grid';
@@ -30,20 +31,24 @@ async function start(): Promise<void> {
   });
 
   const planBuilder = new SpinPlanBuilder();
-  const [symbols, paytable] = await Promise.all([
+  const popupAssets = `${import.meta.env.BASE_URL}assets/popups`;
+  const [symbols, paytable, bigWin, megaWin] = await Promise.all([
     SymbolTextures.load(),
-    Assets.load<Texture>(
-      `${import.meta.env.BASE_URL}assets/popups/paytable.png`,
-    ),
+    Assets.load<Texture>(`${popupAssets}/paytable.png`),
+    Assets.load<Texture>(`${popupAssets}/big-win.png`),
+    Assets.load<Texture>(`${popupAssets}/mega-win.png`),
   ]);
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
-  const presentation = new ResultPresentation({
-    highlightLines: (lines) => grid.highlightLines(lines),
-  });
   const scene = new Container();
   const viewStack = new ViewStack(scene);
+  const winBanners = { BIG_WIN: bigWin, MEGA_WIN: megaWin };
+  const presentation = new ResultPresentation({
+    highlightLines: (lines) => grid.highlightLines(lines),
+    showWin: (type, amount) =>
+      viewStack.show(new WinPopup(winBanners[type], amount)),
+  });
 
   grid.fit(slotWidth, reelAreaHeight);
   hud.position.set((slotWidth - hud.width) / 2, reelAreaHeight);

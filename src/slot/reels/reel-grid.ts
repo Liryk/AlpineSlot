@@ -68,12 +68,12 @@ export class ReelGrid extends Container {
     }
   }
 
-  highlightLines(lines: readonly (readonly Cell[])[]): void {
+  highlightLines(lines: readonly (readonly Cell[])[]): Promise<void> {
     const symbols = this.reels.map((reel) => reel.visibleSymbols);
     const winners = lines.map((line) =>
       line.map(([reel, row]) => symbols[reel][row]),
     );
-    this.winHighlight.play(winners);
+    return this.winHighlight.play(winners);
   }
 
   fit(viewportWidth: number, viewportHeight: number): void {

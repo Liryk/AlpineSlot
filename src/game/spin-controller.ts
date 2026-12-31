@@ -35,7 +35,7 @@ interface SpinView<TSymbol> {
   stopSpin(plan: SpinPlan<TSymbol>): Promise<void>;
   accelerateStop(): void;
   cancelRolling(): void;
-  presentResult(result: SpinResult): void | Promise<void>;
+  presentResult(result: SpinResult): Promise<void>;
 }
 
 export class SpinController<TSymbol> {
