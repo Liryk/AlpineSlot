@@ -4,7 +4,7 @@ type Credits = number;
 type SymbolId = string;
 type ReelIndex = 0 | 1 | 2 | 3 | 4;
 type RowIndex = 0 | 1 | 2;
-type Position = readonly [reelIndex: ReelIndex, rowIndex: RowIndex];
+export type Position = readonly [reelIndex: ReelIndex, rowIndex: RowIndex];
 type ReelSymbols = readonly [top: SymbolId, middle: SymbolId, bottom: SymbolId];
 type Reels = readonly [
   ReelSymbols,

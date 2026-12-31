@@ -1,17 +1,25 @@
 import type { SpinApi, SpinRequest } from '../../game/api/spin-api';
 import type { SpinResult } from '../../game/api/spin-result';
 import anticipation from './anticipation.json';
+import multipleWin from './multiple-win.json';
 import noWin from './no-win.json';
+import singleWin from './single-win.json';
 
-type NoWinOutcome = Pick<SpinResult, 'reels'> & {
+type BaseOutcome = Pick<
+  SpinResult,
+  'reels' | 'win' | 'winType' | 'winLines'
+> & {
   readonly mode: 'BASE';
-  readonly win: 0;
-  readonly winType: 'NONE';
-  readonly winLines: readonly [];
   readonly freeSpins: null;
 };
 
-const outcomes = [noWin, anticipation] as unknown as readonly NoWinOutcome[];
+const fixtureBet = 100;
+const outcomes = [
+  noWin,
+  singleWin,
+  multipleWin,
+  anticipation,
+] as unknown as readonly BaseOutcome[];
 
 export class MockSpinApi implements SpinApi {
   private readonly results = new Map<string, SpinResult>();
@@ -36,13 +44,21 @@ export class MockSpinApi implements SpinApi {
       return previous;
     }
 
-    this.balance -= bet;
+    const outcome = outcomes[this.nextOutcomeIndex];
+    const betScale = bet / fixtureBet;
+    const win = outcome.win * betScale;
     const result: SpinResult = {
-      ...outcomes[this.nextOutcomeIndex],
+      ...outcome,
       requestId,
       bet,
-      balance: this.balance,
+      win,
+      winLines: outcome.winLines.map((line) => ({
+        ...line,
+        amount: line.amount * betScale,
+      })),
+      balance: this.balance - bet + win,
     };
+    this.balance = result.balance;
     this.results.set(requestId, result);
     this.nextOutcomeIndex = (this.nextOutcomeIndex + 1) % outcomes.length;
     return result;

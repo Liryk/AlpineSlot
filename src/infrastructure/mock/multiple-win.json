@@ -1,0 +1,35 @@
+{
+  "mode": "BASE",
+  "reels": [
+    ["K", "A", "J"],
+    ["Q", "WILD", "10"],
+    ["HIGH_2", "A", "K"],
+    ["10", "J", "HIGH_3"],
+    ["HIGH_1", "Q", "A"]
+  ],
+  "win": 500,
+  "winType": "NORMAL",
+  "winLines": [
+    {
+      "lineId": 1,
+      "paySymbol": "A",
+      "positions": [
+        [0, 1],
+        [1, 1],
+        [2, 1]
+      ],
+      "amount": 300
+    },
+    {
+      "lineId": 4,
+      "paySymbol": "K",
+      "positions": [
+        [0, 0],
+        [1, 1],
+        [2, 2]
+      ],
+      "amount": 200
+    }
+  ],
+  "freeSpins": null
+}

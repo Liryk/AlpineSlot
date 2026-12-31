@@ -1,6 +1,7 @@
 import { Application, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { SlotHud } from './game/hud/slot-hud';
+import { ResultPresentation } from './game/result-presentation';
 import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
 import { SymbolTextures } from './game/symbol-textures';
@@ -31,6 +32,10 @@ async function start(): Promise<void> {
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
+  const presentation = new ResultPresentation({
+    highlightLines: (lines) => grid.highlightLines(lines),
+    highlightWin: () => hud.highlightWin(),
+  });
   const scene = new Container();
 
   grid.fit(slotWidth, reelAreaHeight);
@@ -67,6 +72,7 @@ async function start(): Promise<void> {
       stopSpin: (plan) => grid.stopSpin(plan),
       accelerateStop: () => grid.accelerateStop(),
       cancelRolling: () => grid.cancelRolling(),
+      presentResult: (result) => presentation.present(result),
     },
     initialBalance,
   );

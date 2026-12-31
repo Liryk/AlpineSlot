@@ -1,0 +1,25 @@
+{
+  "mode": "BASE",
+  "reels": [
+    ["K", "A", "J"],
+    ["Q", "A", "10"],
+    ["J", "A", "Q"],
+    ["A", "K", "J"],
+    ["K", "Q", "10"]
+  ],
+  "win": 300,
+  "winType": "NORMAL",
+  "winLines": [
+    {
+      "lineId": 1,
+      "paySymbol": "A",
+      "positions": [
+        [0, 1],
+        [1, 1],
+        [2, 1]
+      ],
+      "amount": 300
+    }
+  ],
+  "freeSpins": null
+}

@@ -1,3 +1,4 @@
+import { gsap } from 'gsap';
 import { Container, Graphics, Rectangle, Text } from 'pixi.js';
 import type { SpinControls } from '../spin-controller';
 
@@ -10,6 +11,7 @@ const spinLabels = {
   ready: 'Spin',
   'quick-stop': 'Quick Stop',
   stopping: 'Stopping…',
+  presenting: 'Spin',
   retry: 'Try again',
   'insufficient-balance': 'Low balance',
 } satisfies Record<SpinControls['buttonState'], string>;
@@ -81,6 +83,7 @@ class HudButton extends Container {
 export class SlotHud extends Container {
   private readonly balance = hudText('', 24, 0xffffff, true);
   private readonly bet = hudText('', 24, 0xffffff, true);
+  private readonly win = hudText('', 24, 0xffe2a6, true);
   private readonly decreaseBet = new HudButton('−', 'Decrease bet', 64);
   private readonly increaseBet = new HudButton('+', 'Increase bet', 64);
   private readonly spin = new HudButton('Spin', 'Spin', 168, true);
@@ -93,13 +96,16 @@ export class SlotHud extends Container {
       .fill(0x20283a);
     const balanceCaption = hudText('Balance', 16, 0xb8c2d6);
     const betCaption = hudText('Bet', 16, 0xb8c2d6);
+    const winCaption = hudText('Win', 16, 0xb8c2d6);
 
-    balanceCaption.position.set(105, 23);
-    this.balance.position.set(105, 50);
-    betCaption.position.set(363, 23);
-    this.bet.position.set(363, 50);
-    this.decreaseBet.position.set(239, 8);
-    this.increaseBet.position.set(423, 8);
+    balanceCaption.position.set(82, 23);
+    this.balance.position.set(82, 50);
+    this.decreaseBet.position.set(164, 8);
+    betCaption.position.set(272, 23);
+    this.bet.position.set(272, 50);
+    this.increaseBet.position.set(316, 8);
+    winCaption.position.set(466, 23);
+    this.win.position.set(466, 50);
     this.spin.position.set(552, 8);
 
     this.addChild(
@@ -110,6 +116,8 @@ export class SlotHud extends Container {
       this.bet,
       this.decreaseBet,
       this.increaseBet,
+      winCaption,
+      this.win,
       this.spin,
     );
   }
@@ -123,9 +131,28 @@ export class SlotHud extends Container {
     this.spin.on('pointertap', onSpin);
   }
 
+  highlightWin(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      gsap.to(this.win.scale, {
+        x: 1.15,
+        y: 1.15,
+        duration: 0.15,
+        ease: 'sine.inOut',
+        repeat: 1,
+        yoyo: true,
+        onComplete: resolve,
+        onInterrupt: () => {
+          this.win.scale.set(1);
+          reject(new Error('Win highlight interrupted.'));
+        },
+      });
+    });
+  }
+
   updateControls(controls: SpinControls): void {
     this.balance.text = creditsFormat.format(controls.balance);
     this.bet.text = creditsFormat.format(controls.bet);
+    this.win.text = creditsFormat.format(controls.win);
     this.decreaseBet.setEnabled(controls.canDecreaseBet);
     this.increaseBet.setEnabled(controls.canIncreaseBet);
     this.spin.setLabel(spinLabels[controls.buttonState]);
