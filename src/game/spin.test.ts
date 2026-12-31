@@ -65,6 +65,9 @@ function createRound() {
       .mockResolvedValue(undefined),
     accelerateStop: vi.fn(),
     cancelRolling: vi.fn(),
+    presentResult: vi
+      .fn<(result: SpinResult) => Promise<void>>()
+      .mockResolvedValue(undefined),
   };
   const controller = new SpinController({ spin }, view, 1_000);
   return { controller, spin, view };

@@ -1,3 +1,4 @@
+import { gsap } from 'gsap';
 import { Container, Graphics, Rectangle, Text } from 'pixi.js';
 import type { SpinControls } from '../spin-controller';
 
@@ -10,6 +11,7 @@ const spinLabels = {
   ready: 'Spin',
   'quick-stop': 'Quick Stop',
   stopping: 'Stopping…',
+  presenting: 'Spin',
   retry: 'Try again',
   'insufficient-balance': 'Low balance',
 } satisfies Record<SpinControls['buttonState'], string>;
@@ -127,6 +129,24 @@ export class SlotHud extends Container {
     this.decreaseBet.on('pointertap', () => onBetChange(-1));
     this.increaseBet.on('pointertap', () => onBetChange(1));
     this.spin.on('pointertap', onSpin);
+  }
+
+  highlightWin(): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      gsap.to(this.win.scale, {
+        x: 1.15,
+        y: 1.15,
+        duration: 0.15,
+        ease: 'sine.inOut',
+        repeat: 1,
+        yoyo: true,
+        onComplete: resolve,
+        onInterrupt: () => {
+          this.win.scale.set(1);
+          reject(new Error('Win highlight interrupted.'));
+        },
+      });
+    });
   }
 
   updateControls(controls: SpinControls): void {
