@@ -1,14 +1,13 @@
 import { gsap } from 'gsap';
 import { BlurFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { brakingSeconds, reboundSeconds } from './reel-timing';
 
 export const symbolSize = 144;
 export const symbolGap = 6;
 const symbolStep = symbolSize + symbolGap;
 const rollSpeed = 1_800;
 const motionBlurStrength = 14;
-const stopDuration = 0.6;
 const landingOffset = 20;
-const reboundDuration = 0.15;
 
 export class Reel extends Container {
   private readonly strip = new Container();
@@ -74,7 +73,7 @@ export class Reel extends Container {
         .timeline({ delay, onComplete: resolve })
         .to(motion, {
           progress: 1,
-          duration: stopDuration,
+          duration: brakingSeconds,
           ease: 'power1.out',
           onStart: () => {
             gsap.ticker.remove(this.roll);
@@ -96,7 +95,7 @@ export class Reel extends Container {
         })
         .to(this.strip, {
           y: 0,
-          duration: reboundDuration,
+          duration: reboundSeconds,
           ease: 'power2.out',
         });
     });
