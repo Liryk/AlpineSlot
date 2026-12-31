@@ -32,6 +32,7 @@ it.each(['BIG_WIN', 'MEGA_WIN', 'NORMAL'] as const)(
     const highlightLines = vi.fn(() => Promise.resolve());
     const presentation = new ResultPresentation({
       highlightLines,
+      highlightScatters: () => Promise.resolve(),
       showWin,
       showFreeSpinsIntro: () => Promise.resolve(),
     });
@@ -64,7 +65,7 @@ it.each(['BIG_WIN', 'MEGA_WIN', 'NORMAL'] as const)(
   },
 );
 
-it('anticipates after the second Scatter through the reel with the third', () => {
+it('anticipates after the first Scatter through the reel with the third', () => {
   const builder = new SpinPlanBuilder();
   const [first, second, third, , fifth] = result.reels;
   const plan = builder.build({
@@ -81,12 +82,12 @@ it('anticipates after the second Scatter through the reel with the third', () =>
 
   expect(plan.map((stop) => stop.mode)).toEqual([
     'normal',
-    'normal',
+    'anticipation',
     'anticipation',
     'anticipation',
     'normal',
   ]);
-  for (const index of [2, 3]) {
+  for (const index of [1, 2, 3]) {
     expect(plan[index].delaySeconds).toBeGreaterThan(
       plan[index - 1].delaySeconds + stopDurationSeconds,
     );

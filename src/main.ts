@@ -52,6 +52,7 @@ async function start(): Promise<void> {
   const winBanners = { BIG_WIN: bigWin, MEGA_WIN: megaWin };
   const presentation = new ResultPresentation({
     highlightLines: (lines) => grid.highlightLines(lines),
+    highlightScatters: (cells) => grid.pulseSymbols(cells),
     showWin: (type, amount) =>
       viewStack.show(new WinPopup(winBanners[type], amount)),
     showFreeSpinsIntro: (awarded) =>

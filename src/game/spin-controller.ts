@@ -24,6 +24,7 @@ type SpinState =
 
 export interface SpinControls {
   readonly mode: GameMode;
+  readonly freeSpins: SpinResult['freeSpins'];
   readonly balance: number;
   readonly bet: number;
   readonly win: number;
@@ -47,7 +48,7 @@ interface SpinView<TSymbol> {
 export class SpinController<TSymbol> {
   private betIndex = betLevels.indexOf(initialBet);
   private win = 0;
-  private mode = GameMode.Base;
+  private freeSpins: SpinResult['freeSpins'] = null;
   private state: SpinState = { phase: 'Idle' };
   private quickStopRequested = false;
 
@@ -56,6 +57,10 @@ export class SpinController<TSymbol> {
     private readonly view: SpinView<TSymbol>,
     private balance: number,
   ) {}
+
+  private get mode(): GameMode {
+    return this.freeSpins ? GameMode.FreeSpins : GameMode.Base;
+  }
 
   private get canChangeBet(): boolean {
     return this.mode === GameMode.Base && this.state.phase === 'Idle';
@@ -92,6 +97,7 @@ export class SpinController<TSymbol> {
 
     return {
       mode: this.mode,
+      freeSpins: this.freeSpins,
       balance: this.balance,
       bet,
       win: this.win,
@@ -156,6 +162,9 @@ export class SpinController<TSymbol> {
 
       this.balance = result.balance;
       this.win = result.win;
+      if (result.mode === GameMode.FreeSpins) {
+        this.freeSpins = result.freeSpins;
+      }
       this.transitionTo({ phase: 'PresentResult' });
       await this.view.presentResult(result);
     } catch (error) {
@@ -178,8 +187,11 @@ export class SpinController<TSymbol> {
 
     this.quickStopRequested = false;
     const bonus = result.freeSpins;
-    this.mode =
-      bonus && bonus.event !== 'FINISH' ? GameMode.FreeSpins : GameMode.Base;
+    if (bonus?.event === 'TRIGGER') {
+      this.freeSpins = bonus;
+    } else if (bonus?.event === 'FINISH') {
+      this.freeSpins = null;
+    }
   }
 
   private async stopReels(result: SpinResult): Promise<void> {

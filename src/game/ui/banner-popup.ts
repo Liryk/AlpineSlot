@@ -2,7 +2,6 @@ import { Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import { Popup } from '../../core/views/popup';
 
 export abstract class BannerPopup extends Popup {
-  protected readonly banner: Sprite;
   protected readonly amount = new Text({
     anchor: 0.5,
     resolution: 2,
@@ -21,14 +20,14 @@ export abstract class BannerPopup extends Popup {
     panelCenter: { x: number; y: number },
   ) {
     super();
-    this.banner = new Sprite(texture);
-    this.banner.anchor.set(0.5);
-    this.banner.scale.set(648 / texture.width);
+    const banner = new Sprite(texture);
+    banner.anchor.set(0.5);
+    banner.scale.set(648 / texture.width);
     this.amount.position.set(
-      this.banner.width * (panelCenter.x - this.banner.anchor.x),
-      this.banner.height * (panelCenter.y - this.banner.anchor.y),
+      banner.width * (panelCenter.x - banner.anchor.x),
+      banner.height * (panelCenter.y - banner.anchor.y),
     );
-    this.addChild(this.banner, this.amount);
+    this.addChild(banner, this.amount);
 
     this.hitArea = new Rectangle(-396, -296, 792, 592);
     this.eventMode = 'static';

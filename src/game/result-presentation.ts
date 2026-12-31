@@ -1,9 +1,21 @@
+import type { Cell } from '../slot/reels/reel-grid';
 import type { Position, SpinResult } from './api/spin-result';
 
 interface ResultView {
   highlightLines(lines: readonly (readonly Position[])[]): Promise<void>;
+  highlightScatters(cells: readonly Cell[]): Promise<void>;
   showWin(type: 'BIG_WIN' | 'MEGA_WIN', amount: number): Promise<void>;
   showFreeSpinsIntro(awarded: number): Promise<void>;
+}
+
+function scatterCells(reels: SpinResult['reels']): Cell[] {
+  const cells: Cell[] = [];
+  for (const [reel, symbols] of reels.entries()) {
+    for (const [row, symbol] of symbols.entries()) {
+      if (symbol === 'SCATTER') cells.push([reel, row]);
+    }
+  }
+  return cells;
 }
 
 export class ResultPresentation {
@@ -16,7 +28,6 @@ export class ResultPresentation {
       : undefined;
 
     const showWin = winType === 'BIG_WIN' || winType === 'MEGA_WIN';
-    const showIntro = freeSpins?.event === 'TRIGGER';
     // An automatic spin would interrupt the first highlight on the reels.
     if (showWin || freeSpins) {
       await firstHighlight;
@@ -24,8 +35,11 @@ export class ResultPresentation {
     if (showWin) {
       await this.view.showWin(winType, win);
     }
-    if (showIntro) {
-      await this.view.showFreeSpinsIntro(freeSpins.awarded);
+    if (freeSpins?.event === 'TRIGGER' || freeSpins?.event === 'RETRIGGER') {
+      await this.view.highlightScatters(scatterCells(result.reels));
+      if (freeSpins.event === 'TRIGGER') {
+        await this.view.showFreeSpinsIntro(freeSpins.awarded);
+      }
     }
   }
 }
