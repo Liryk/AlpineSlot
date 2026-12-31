@@ -16,6 +16,7 @@ export interface SpinControls {
   readonly balance: number;
   readonly bet: number;
   readonly win: number;
+  readonly canOpenPaytable: boolean;
   readonly canDecreaseBet: boolean;
   readonly canIncreaseBet: boolean;
   readonly buttonState:
@@ -86,6 +87,7 @@ export class SpinController<TSymbol> {
       balance: this.balance,
       bet,
       win: this.win,
+      canOpenPaytable: this.state.phase === 'Idle',
       canDecreaseBet: this.canChangeBet && this.betIndex > 0,
       canIncreaseBet: this.canChangeBet && this.betIndex < betLevels.length - 1,
       buttonState: this.getButtonState(bet),

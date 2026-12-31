@@ -1,6 +1,8 @@
-import { Application, Container, type Texture } from 'pixi.js';
+import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
+import { ViewStack } from './core/views/view-stack';
 import { SlotHud } from './game/hud/slot-hud';
+import { PaytablePopup } from './game/paytable-popup';
 import { ResultPresentation } from './game/result-presentation';
 import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
@@ -28,7 +30,12 @@ async function start(): Promise<void> {
   });
 
   const planBuilder = new SpinPlanBuilder();
-  const symbols = await SymbolTextures.load();
+  const [symbols, paytable] = await Promise.all([
+    SymbolTextures.load(),
+    Assets.load<Texture>(
+      `${import.meta.env.BASE_URL}assets/popups/paytable.png`,
+    ),
+  ]);
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
@@ -37,11 +44,12 @@ async function start(): Promise<void> {
     highlightWin: () => hud.highlightWin(),
   });
   const scene = new Container();
+  const viewStack = new ViewStack(scene);
 
   grid.fit(slotWidth, reelAreaHeight);
   hud.position.set((slotWidth - hud.width) / 2, reelAreaHeight);
   scene.addChild(grid, hud);
-  app.stage.addChild(scene);
+  app.stage.addChild(scene, viewStack);
 
   const slotHeight = reelAreaHeight + hud.height + bottomPadding;
   const fitScene = (width: number, height: number): void => {
@@ -51,6 +59,7 @@ async function start(): Promise<void> {
       (width - slotWidth * scale) / 2,
       (height - slotHeight * scale) / 2,
     );
+    viewStack.resize(width, height, scale);
   };
 
   app.renderer.on('resize', fitScene);
@@ -85,6 +94,13 @@ async function start(): Promise<void> {
       });
     },
     (direction) => controller.changeBet(direction),
+    () => {
+      void viewStack
+        .show(new PaytablePopup(paytable))
+        .catch((error: unknown) => {
+          console.error('Failed to show paytable.', error);
+        });
+    },
   );
 }
 
