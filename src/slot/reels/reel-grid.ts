@@ -1,8 +1,8 @@
 import { Container, type Texture } from 'pixi.js';
 import { Reel, symbolGap, symbolSize } from './reel';
+import type { SpinPlan } from './spin-plan';
 
 const viewportPadding = 24;
-const stopStagger = 0.18;
 
 export class ReelGrid extends Container {
   private readonly reels: Reel[];
@@ -28,11 +28,12 @@ export class ReelGrid extends Container {
     }
   }
 
-  async stopSpin(textures: readonly (readonly Texture[])[]): Promise<void> {
+  async stopSpin(plan: SpinPlan<Texture>): Promise<void> {
     await Promise.all(
-      this.reels.map((reel, index) =>
-        reel.stop(textures[index], index * stopStagger),
-      ),
+      this.reels.map((reel, index) => {
+        const stop = plan[index];
+        return reel.stop(stop.symbols, stop.delaySeconds);
+      }),
     );
   }
 

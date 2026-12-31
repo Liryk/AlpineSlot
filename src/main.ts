@@ -2,6 +2,7 @@ import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { SlotHud } from './game/hud/slot-hud';
 import { SpinController } from './game/spin-controller';
+import { SpinPlanBuilder } from './game/spin-plan-builder';
 import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
 import initialReels from './game/initial-reels.json';
 import { ReelGrid } from './slot/reels/reel-grid';
@@ -13,17 +14,11 @@ const reelAreaHeight = 492;
 const bottomPadding = 24;
 const host = document.querySelector<HTMLElement>('#app');
 
-async function loadReels(
-  reels: readonly (readonly string[])[],
-): Promise<Texture[][]> {
+async function loadSymbols(symbols: readonly string[]): Promise<Texture[]> {
   return Promise.all(
-    reels.map((symbols) =>
-      Promise.all(
-        symbols.map((id) =>
-          Assets.load<Texture>(
-            `${import.meta.env.BASE_URL}assets/symbols/${id}.png`,
-          ),
-        ),
+    symbols.map((id) =>
+      Assets.load<Texture>(
+        `${import.meta.env.BASE_URL}assets/symbols/${id}.png`,
       ),
     ),
   );
@@ -40,7 +35,9 @@ async function start(): Promise<void> {
     resizeTo: host,
   });
 
-  const grid = new ReelGrid(await loadReels(initialReels.reels));
+  const planBuilder = new SpinPlanBuilder();
+  const textures = await Promise.all(initialReels.reels.map(loadSymbols));
+  const grid = new ReelGrid(textures);
   const hud = new SlotHud();
   const scene = new Container();
 
@@ -69,8 +66,14 @@ async function start(): Promise<void> {
       updateControls: (controls) => hud.updateControls(controls),
       startSpin: () => grid.startSpin(),
       async present(result) {
-        const reels = await loadReels(result.reels);
-        await grid.stopSpin(reels);
+        const plan = planBuilder.build(result);
+        const stops = await Promise.all(
+          plan.map(async (stop) => ({
+            ...stop,
+            symbols: await loadSymbols(stop.symbols),
+          })),
+        );
+        await grid.stopSpin(stops);
       },
     },
     initialBalance,
