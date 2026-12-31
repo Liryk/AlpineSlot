@@ -1,7 +1,11 @@
 import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
-import { FreeSpinsIntroPopup } from './game/free-spins-intro-popup';
+import {
+  FreeSpinsIntroPopup,
+  FreeSpinsRetriggerPopup,
+  FreeSpinsSummaryPopup,
+} from './game/free-spins-popups';
 import { SlotHud } from './game/hud/slot-hud';
 import { PaytablePopup } from './game/paytable-popup';
 import { ResultPresentation } from './game/result-presentation';
@@ -57,6 +61,10 @@ async function start(): Promise<void> {
       viewStack.show(new WinPopup(winBanners[type], amount)),
     showFreeSpinsIntro: (awarded) =>
       viewStack.show(new FreeSpinsIntroPopup(freeSpinsBanner, awarded)),
+    showFreeSpinsRetrigger: (awarded) =>
+      viewStack.show(new FreeSpinsRetriggerPopup(freeSpinsBanner, awarded)),
+    showFreeSpinsSummary: (totalWin) =>
+      viewStack.show(new FreeSpinsSummaryPopup(freeSpinsBanner, totalWin)),
   });
 
   grid.fit(slotWidth, reelAreaHeight);

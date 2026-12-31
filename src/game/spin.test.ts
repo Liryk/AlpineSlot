@@ -35,6 +35,8 @@ it.each(['BIG_WIN', 'MEGA_WIN', 'NORMAL'] as const)(
       highlightScatters: () => Promise.resolve(),
       showWin,
       showFreeSpinsIntro: () => Promise.resolve(),
+      showFreeSpinsRetrigger: () => Promise.resolve(),
+      showFreeSpinsSummary: () => Promise.resolve(),
     });
     const line: SpinResult['winLines'][number] = {
       lineId: 1,

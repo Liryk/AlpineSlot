@@ -6,6 +6,8 @@ interface ResultView {
   highlightScatters(cells: readonly Cell[]): Promise<void>;
   showWin(type: 'BIG_WIN' | 'MEGA_WIN', amount: number): Promise<void>;
   showFreeSpinsIntro(awarded: number): Promise<void>;
+  showFreeSpinsRetrigger(awarded: number): Promise<void>;
+  showFreeSpinsSummary(totalWin: number): Promise<void>;
 }
 
 function scatterCells(reels: SpinResult['reels']): Cell[] {
@@ -39,7 +41,11 @@ export class ResultPresentation {
       await this.view.highlightScatters(scatterCells(result.reels));
       if (freeSpins.event === 'TRIGGER') {
         await this.view.showFreeSpinsIntro(freeSpins.awarded);
+      } else {
+        await this.view.showFreeSpinsRetrigger(freeSpins.awarded);
       }
+    } else if (freeSpins?.event === 'FINISH') {
+      await this.view.showFreeSpinsSummary(freeSpins.totalWin);
     }
   }
 }
