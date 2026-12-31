@@ -1,11 +1,13 @@
 import { Container, type Texture } from 'pixi.js';
 import { Reel, symbolGap, symbolSize } from './reel';
 import type { SpinPlan } from './spin-plan';
+import { WinHighlight } from './win-highlight';
 
 const viewportPadding = 24;
 
 export class ReelGrid extends Container {
   private readonly reels: Reel[];
+  private readonly winHighlight = new WinHighlight();
   private rollingOffset = 0;
 
   constructor(
@@ -60,6 +62,15 @@ export class ReelGrid extends Container {
     for (const reel of this.reels) {
       reel.cancelRolling();
     }
+  }
+
+  highlightSymbols(
+    positions: readonly (readonly [reel: number, row: number])[],
+  ): Promise<void> {
+    const symbols = this.reels.map((reel) => reel.visibleSymbols);
+    const winners = new Set(positions.map(([reel, row]) => symbols[reel][row]));
+    const others = symbols.flat().filter((symbol) => !winners.has(symbol));
+    return this.winHighlight.play([...winners], others);
   }
 
   fit(viewportWidth: number, viewportHeight: number): void {

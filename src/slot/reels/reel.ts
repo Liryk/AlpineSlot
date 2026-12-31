@@ -34,9 +34,12 @@ export class Reel extends Container {
     super();
 
     this.settledTextures = visibleTextures;
-    this.symbols = [rollingTextures[0], ...visibleTextures].map(
-      (texture) => new Sprite(texture),
-    );
+    this.symbols = [rollingTextures[0], ...visibleTextures].map((texture) => {
+      const sprite = new Sprite(texture);
+      sprite.anchor.set(0.5);
+      sprite.x = symbolSize / 2;
+      return sprite;
+    });
 
     const viewport = new Container();
     const height = visibleTextures.length * symbolStep - symbolGap;
@@ -48,6 +51,10 @@ export class Reel extends Container {
     viewport.mask = mask;
     this.addChild(viewport, mask, this.anticipation);
     this.positionSymbols();
+  }
+
+  get visibleSymbols(): readonly Sprite[] {
+    return this.symbols.slice(1);
   }
 
   private setTextures(textures: readonly Texture[], offset = 0): void {
@@ -176,7 +183,7 @@ export class Reel extends Container {
 
   private positionSymbols(): void {
     for (const [index, symbol] of this.symbols.entries()) {
-      symbol.y = (index - 1) * symbolStep;
+      symbol.y = (index - 1) * symbolStep + symbolSize / 2;
     }
   }
 

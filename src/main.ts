@@ -32,7 +32,10 @@ async function start(): Promise<void> {
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
-  const presentation = new ResultPresentation(hud);
+  const presentation = new ResultPresentation({
+    highlightSymbols: (positions) => grid.highlightSymbols(positions),
+    highlightWin: () => hud.highlightWin(),
+  });
   const scene = new Container();
 
   grid.fit(slotWidth, reelAreaHeight);
