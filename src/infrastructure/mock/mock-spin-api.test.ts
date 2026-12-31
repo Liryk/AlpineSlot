@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import anticipation from './anticipation.json';
+import anticipation from './fixtures/base/anticipation.json';
 import { MockSpinApi } from './mock-spin-api';
 
 it('scales the win by bet and settles each request ID only once', async () => {

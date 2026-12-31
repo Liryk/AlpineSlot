@@ -1,5 +1,4 @@
 {
-  "mode": "BASE",
   "reels": [
     ["Q", "A", "K"],
     ["J", "10", "J"],
@@ -9,6 +8,5 @@
   ],
   "win": 0,
   "winType": "NONE",
-  "winLines": [],
-  "freeSpins": null
+  "winLines": []
 }
