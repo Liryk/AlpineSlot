@@ -20,6 +20,11 @@ export function uiText(
   });
 }
 
+interface ButtonOptions {
+  accent?: boolean;
+  fontSize?: number;
+}
+
 export class Button extends Container {
   private readonly caption: Text;
 
@@ -27,7 +32,7 @@ export class Button extends Container {
     text: string,
     accessibleTitle: string,
     width: number,
-    { accent = false, fontSize = accent ? 22 : 28 } = {},
+    { accent = false, fontSize = accent ? 22 : 28 }: ButtonOptions = {},
   ) {
     super();
 
