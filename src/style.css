@@ -1,0 +1,16 @@
+body {
+  margin: 0;
+  background: #151923;
+  color: #fff;
+  font-family: system-ui, sans-serif;
+}
+
+#app {
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+canvas {
+  display: block;
+}
