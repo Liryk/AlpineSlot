@@ -1,5 +1,6 @@
 import { gsap } from 'gsap';
 import { BlurFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import { ReelAnticipation } from './reel-anticipation';
 import {
   brakingSeconds,
   quickStopTimeScale,
@@ -21,6 +22,7 @@ export class Reel extends Container {
     quality: 2,
   });
   private readonly symbols: Sprite[];
+  private readonly anticipation: ReelAnticipation;
   private settledTextures: readonly Texture[];
   private stopTimeline: gsap.core.Timeline | null = null;
   private rollingIndex = 0;
@@ -37,14 +39,14 @@ export class Reel extends Container {
     );
 
     const viewport = new Container();
-    const mask = new Graphics()
-      .rect(0, 0, symbolSize, visibleTextures.length * symbolStep - symbolGap)
-      .fill(0xffffff);
+    const height = visibleTextures.length * symbolStep - symbolGap;
+    this.anticipation = new ReelAnticipation(symbolSize, height);
+    const mask = new Graphics().rect(0, 0, symbolSize, height).fill(0xffffff);
 
     this.strip.addChild(...this.symbols);
     viewport.addChild(this.strip);
     viewport.mask = mask;
-    this.addChild(viewport, mask);
+    this.addChild(viewport, mask, this.anticipation);
     this.positionSymbols();
   }
 
@@ -65,6 +67,13 @@ export class Reel extends Container {
     gsap.ticker.add(this.roll);
   }
 
+  showAnticipation(): void {
+    // A negative timeline time means the reel is still waiting to brake.
+    if (this.stopTimeline && this.stopTimeline.rawTime() < 0) {
+      this.anticipation.show();
+    }
+  }
+
   stop(textures: readonly Texture[], delay: number): Promise<void> {
     if (this.stopTimeline) {
       throw new Error('Reel is already stopping.');
@@ -82,6 +91,7 @@ export class Reel extends Container {
       this.stopTimeline = gsap.timeline({
         delay,
         onComplete: () => {
+          this.anticipation.reset();
           this.stopTimeline = null;
           resolve();
         },
@@ -112,6 +122,7 @@ export class Reel extends Container {
           onComplete: () => {
             this.setTextures(textures, landingOffset);
             this.strip.filters = null;
+            this.anticipation.fadeOut(reboundSeconds);
           },
         })
         .to(this.strip, {
@@ -128,6 +139,7 @@ export class Reel extends Container {
       return;
     }
 
+    this.anticipation.reset();
     // Skip the initial delay without rewinding a reel already braking.
     if (timeline.time() === 0) {
       timeline.restart(false);
@@ -136,6 +148,7 @@ export class Reel extends Container {
   }
 
   cancelRolling(): void {
+    this.anticipation.reset();
     this.stopTimeline?.kill();
     gsap.ticker.remove(this.roll);
     this.strip.filters = null;

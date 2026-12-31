@@ -16,7 +16,12 @@ export interface SpinControls {
   readonly bet: number;
   readonly canDecreaseBet: boolean;
   readonly canIncreaseBet: boolean;
-  readonly buttonState: 'ready' | 'spinning' | 'retry' | 'insufficient-balance';
+  readonly buttonState:
+    | 'ready'
+    | 'quick-stop'
+    | 'stopping'
+    | 'retry'
+    | 'insufficient-balance';
 }
 
 interface SpinView<TSymbol> {
@@ -24,12 +29,14 @@ interface SpinView<TSymbol> {
   startSpin(): void;
   prepareStop(result: SpinResult): SpinPlan<TSymbol>;
   stopSpin(plan: SpinPlan<TSymbol>): Promise<void>;
+  accelerateStop(): void;
   cancelRolling(): void;
 }
 
 export class SpinController<TSymbol> {
   private betIndex = betLevels.indexOf(initialBet);
   private state: SpinState = { phase: 'Idle' };
+  private quickStopRequested = false;
 
   constructor(
     private readonly api: SpinApi,
@@ -50,13 +57,17 @@ export class SpinController<TSymbol> {
         return this.state.requestFailed ? 'retry' : 'ready';
       case 'Spinning':
       case 'Stopping':
-        return 'spinning';
+        return this.quickStopRequested ? 'stopping' : 'quick-stop';
       case 'PresentationFailed':
         return 'retry';
     }
   }
 
   private transitionTo(state: SpinState): void {
+    if (state.phase === 'Idle') {
+      this.quickStopRequested = false;
+    }
+
     this.state = state;
     this.view.updateControls(this.controls);
   }
@@ -87,6 +98,15 @@ export class SpinController<TSymbol> {
   async spin(): Promise<void> {
     const { bet, buttonState } = this.controls;
 
+    if (buttonState === 'quick-stop') {
+      this.quickStopRequested = true;
+      this.view.updateControls(this.controls);
+      if (this.state.phase === 'Stopping') {
+        this.view.accelerateStop();
+      }
+      return;
+    }
+
     if (buttonState !== 'ready' && buttonState !== 'retry') {
       return;
     }
@@ -100,7 +120,11 @@ export class SpinController<TSymbol> {
       result ??= await this.api.spin({ requestId: crypto.randomUUID(), bet });
       const plan = this.view.prepareStop(result);
       this.transitionTo({ phase: 'Stopping' });
-      await this.view.stopSpin(plan);
+      const stopped = this.view.stopSpin(plan);
+      if (this.quickStopRequested) {
+        this.view.accelerateStop();
+      }
+      await stopped;
     } catch (error) {
       this.view.cancelRolling();
       if (result) {

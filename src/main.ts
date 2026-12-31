@@ -65,6 +65,7 @@ async function start(): Promise<void> {
         }));
       },
       stopSpin: (plan) => grid.stopSpin(plan),
+      accelerateStop: () => grid.accelerateStop(),
       cancelRolling: () => grid.cancelRolling(),
     },
     initialBalance,
