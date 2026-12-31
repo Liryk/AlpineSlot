@@ -1,14 +1,17 @@
 import { gsap } from 'gsap';
 import { BlurFilter, Container, Graphics, Sprite, type Texture } from 'pixi.js';
+import {
+  brakingSeconds,
+  quickStopTimeScale,
+  reboundSeconds,
+} from './reel-timing';
 
 export const symbolSize = 144;
 export const symbolGap = 6;
 const symbolStep = symbolSize + symbolGap;
 const rollSpeed = 1_800;
 const motionBlurStrength = 14;
-const stopDuration = 0.6;
 const landingOffset = 20;
-const reboundDuration = 0.15;
 
 export class Reel extends Container {
   private readonly strip = new Container();
@@ -19,6 +22,7 @@ export class Reel extends Container {
   });
   private readonly symbols: Sprite[];
   private settledTextures: readonly Texture[];
+  private stopTimeline: gsap.core.Timeline | null = null;
   private rollingIndex = 0;
 
   constructor(
@@ -53,7 +57,8 @@ export class Reel extends Container {
     }
   }
 
-  start(): void {
+  start(rollingIndex: number): void {
+    this.rollingIndex = rollingIndex;
     this.symbols[0].texture = this.nextRollingTexture();
     this.motionBlur.strengthY = motionBlurStrength;
     this.strip.filters = [this.motionBlur];
@@ -61,6 +66,10 @@ export class Reel extends Container {
   }
 
   stop(textures: readonly Texture[], delay: number): Promise<void> {
+    if (this.stopTimeline) {
+      throw new Error('Reel is already stopping.');
+    }
+
     const motion = { progress: 0 };
     let distance = 0;
     let advanced = 0;
@@ -69,12 +78,23 @@ export class Reel extends Container {
     const nextTexture = (): Texture =>
       nextRow >= 0 ? textures[nextRow--] : this.nextRollingTexture();
 
-    return new Promise<void>((resolve) => {
-      gsap
-        .timeline({ delay, onComplete: resolve })
+    return new Promise<void>((resolve, reject) => {
+      this.stopTimeline = gsap.timeline({
+        delay,
+        onComplete: () => {
+          this.stopTimeline = null;
+          resolve();
+        },
+        onInterrupt: () => {
+          this.stopTimeline = null;
+          reject(new Error('Reel stop cancelled.'));
+        },
+      });
+
+      this.stopTimeline
         .to(motion, {
           progress: 1,
-          duration: stopDuration,
+          duration: brakingSeconds,
           ease: 'power1.out',
           onStart: () => {
             gsap.ticker.remove(this.roll);
@@ -96,13 +116,27 @@ export class Reel extends Container {
         })
         .to(this.strip, {
           y: 0,
-          duration: reboundDuration,
+          duration: reboundSeconds,
           ease: 'power2.out',
         });
     });
   }
 
+  accelerateStop(): void {
+    const timeline = this.stopTimeline;
+    if (!timeline) {
+      return;
+    }
+
+    // Skip the initial delay without rewinding a reel already braking.
+    if (timeline.time() === 0) {
+      timeline.restart(false);
+    }
+    timeline.timeScale(quickStopTimeScale);
+  }
+
   cancelRolling(): void {
+    this.stopTimeline?.kill();
     gsap.ticker.remove(this.roll);
     this.strip.filters = null;
     this.setTextures(this.settledTextures);

@@ -6,11 +6,14 @@ const viewportPadding = 24;
 
 export class ReelGrid extends Container {
   private readonly reels: Reel[];
+  private rollingOffset = 0;
 
-  constructor(reels: readonly (readonly Texture[])[]) {
+  constructor(
+    reels: readonly (readonly Texture[])[],
+    private readonly rollingTextures: readonly Texture[],
+  ) {
     super();
 
-    const rollingTextures = [...new Set(reels.flat())];
     const step = symbolSize + symbolGap;
 
     this.reels = reels.map((textures, index) => {
@@ -23,9 +26,15 @@ export class ReelGrid extends Container {
   }
 
   startSpin(): void {
-    for (const reel of this.reels) {
-      reel.start();
+    const count = this.rollingTextures.length;
+    const stride = count / this.reels.length;
+
+    for (const [index, reel] of this.reels.entries()) {
+      const offset = Math.floor(index * stride);
+      reel.start((this.rollingOffset + offset) % count);
     }
+
+    this.rollingOffset = (this.rollingOffset + 1) % count;
   }
 
   async stopSpin(plan: SpinPlan<Texture>): Promise<void> {
@@ -35,6 +44,12 @@ export class ReelGrid extends Container {
         return reel.stop(stop.symbols, stop.delaySeconds);
       }),
     );
+  }
+
+  accelerateStop(): void {
+    for (const reel of this.reels) {
+      reel.accelerateStop();
+    }
   }
 
   cancelRolling(): void {
