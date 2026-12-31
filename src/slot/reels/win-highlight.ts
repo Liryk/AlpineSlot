@@ -78,51 +78,44 @@ export class WinHighlight {
       .to(borders, { alpha: 0, duration: 0.22 }, '<');
   }
 
-  async play(lines: Sprite[][]): Promise<void> {
+  /** Resolves after the initial highlight or when another spin interrupts it. */
+  play(lines: Sprite[][]): Promise<void> {
     this.stop();
     const winningLines = lines.filter((line) => line.length > 0);
     if (!winningLines.length) {
-      return;
+      return Promise.resolve();
     }
 
     const defaults = { ease: 'sine.inOut' };
     const timeline = gsap.timeline({ paused: true, defaults });
     this.timeline = timeline;
     try {
-      const showAll = winningLines.length > 1;
-      if (showAll) {
-        this.appendHighlight(timeline, [...new Set(winningLines.flat())]);
-      }
+      this.appendHighlight(timeline, [...new Set(winningLines.flat())]);
+      const firstHighlight = new Promise<void>((resolve) => {
+        timeline.call(() => resolve());
+        timeline.eventCallback('onInterrupt', () => resolve());
+      });
 
       const loop = gsap.timeline({
         repeat: -1,
         repeatDelay: linePauseSeconds,
         defaults,
       });
-      timeline.add(loop, showAll ? timeline.duration() + linePauseSeconds : 0);
+      timeline.add(loop, timeline.duration() + linePauseSeconds);
       for (const symbols of winningLines) {
         this.appendHighlight(loop, symbols);
       }
 
-      // Finish the first pass before the pause between loops.
-      await new Promise<void>((resolve, reject) => {
-        loop.call(() => {
-          if (loop.iteration() === 1) {
-            timeline.eventCallback('onInterrupt', null);
-            resolve();
-          }
-        });
-        timeline.eventCallback('onInterrupt', () => {
-          reject(new Error('Win highlight interrupted.'));
-        });
-        timeline.play();
-      });
+      timeline.play();
+      return firstHighlight;
     } catch (error) {
-      if (this.timeline === timeline) {
-        this.stop();
-      }
+      this.stop();
       throw error;
     }
+  }
+
+  setPaused(paused: boolean): void {
+    this.timeline?.paused(paused);
   }
 
   stop(): void {

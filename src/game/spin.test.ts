@@ -3,6 +3,7 @@ import { stopDurationSeconds } from '../slot/reels/reel-timing';
 import type { SpinPlan } from '../slot/reels/spin-plan';
 import type { SpinApi } from './api/spin-api';
 import type { SpinResult } from './api/spin-result';
+import { ResultPresentation } from './result-presentation';
 import { SpinController } from './spin-controller';
 import { SpinPlanBuilder } from './spin-plan-builder';
 
@@ -23,6 +24,41 @@ const result: SpinResult = {
   winLines: [],
   freeSpins: null,
 };
+
+it.each(['BIG_WIN', 'MEGA_WIN', 'NORMAL'] as const)(
+  'selects the popup by winType after highlighting lines for %s',
+  async (winType) => {
+    const showWin = vi.fn(() => Promise.resolve());
+    const highlightLines = vi.fn(() => Promise.resolve());
+    const presentation = new ResultPresentation({ highlightLines, showWin });
+    const line: SpinResult['winLines'][number] = {
+      lineId: 1,
+      paySymbol: 'A',
+      positions: [
+        [0, 1],
+        [1, 1],
+        [2, 1],
+      ],
+      amount: 2500,
+    };
+
+    const done = presentation.present({
+      ...result,
+      winType,
+      win: line.amount,
+      winLines: [line],
+    });
+    expect(highlightLines).toHaveBeenCalledWith([line.positions]);
+    expect(showWin).not.toHaveBeenCalled();
+    await done;
+
+    if (winType === 'NORMAL') {
+      expect(showWin).not.toHaveBeenCalled();
+    } else {
+      expect(showWin).toHaveBeenCalledExactlyOnceWith(winType, line.amount);
+    }
+  },
+);
 
 it('anticipates after the second Scatter through the reel with the third', () => {
   const builder = new SpinPlanBuilder();

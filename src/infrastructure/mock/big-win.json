@@ -1,0 +1,27 @@
+{
+  "mode": "BASE",
+  "reels": [
+    ["K", "A", "HIGH_2"],
+    ["Q", "HIGH_2", "10"],
+    ["HIGH_2", "J", "HIGH_4"],
+    ["HIGH_3", "HIGH_2", "K"],
+    ["A", "Q", "HIGH_2"]
+  ],
+  "win": 2500,
+  "winType": "BIG_WIN",
+  "winLines": [
+    {
+      "lineId": 5,
+      "paySymbol": "HIGH_2",
+      "positions": [
+        [0, 2],
+        [1, 1],
+        [2, 0],
+        [3, 1],
+        [4, 2]
+      ],
+      "amount": 2500
+    }
+  ],
+  "freeSpins": null
+}
