@@ -39,9 +39,13 @@ export class ReelGrid extends Container {
 
   async stopSpin(plan: SpinPlan<Texture>): Promise<void> {
     await Promise.all(
-      this.reels.map((reel, index) => {
+      this.reels.map(async (reel, index) => {
         const stop = plan[index];
-        return reel.stop(stop.symbols, stop.delaySeconds);
+        await reel.stop(stop.symbols, stop.delaySeconds);
+
+        if (plan[index + 1]?.mode === 'anticipation') {
+          this.reels[index + 1].showAnticipation();
+        }
       }),
     );
   }

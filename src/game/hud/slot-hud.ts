@@ -8,7 +8,8 @@ const creditsFormat = new Intl.NumberFormat('en');
 
 const spinLabels = {
   ready: 'Spin',
-  spinning: 'Spinning…',
+  'quick-stop': 'Quick Stop',
+  stopping: 'Stopping…',
   retry: 'Try again',
   'insufficient-balance': 'Low balance',
 } satisfies Record<SpinControls['buttonState'], string>;
@@ -65,6 +66,8 @@ class HudButton extends Container {
 
   setLabel(text: string): void {
     this.caption.text = text;
+    this.accessibleTitle = text;
+    this.accessibleHint = text;
   }
 
   setEnabled(enabled: boolean): void {
@@ -127,7 +130,9 @@ export class SlotHud extends Container {
     this.increaseBet.setEnabled(controls.canIncreaseBet);
     this.spin.setLabel(spinLabels[controls.buttonState]);
     this.spin.setEnabled(
-      controls.buttonState === 'ready' || controls.buttonState === 'retry',
+      controls.buttonState === 'ready' ||
+        controls.buttonState === 'quick-stop' ||
+        controls.buttonState === 'retry',
     );
   }
 }

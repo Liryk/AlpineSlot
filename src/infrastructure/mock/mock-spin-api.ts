@@ -1,6 +1,7 @@
 import type { SpinApi, SpinRequest } from '../../game/api/spin-api';
 import type { SpinResult } from '../../game/api/spin-result';
-import fixture from './no-win.json';
+import anticipation from './anticipation.json';
+import noWin from './no-win.json';
 
 type NoWinOutcome = Pick<SpinResult, 'reels'> & {
   readonly mode: 'BASE';
@@ -10,10 +11,11 @@ type NoWinOutcome = Pick<SpinResult, 'reels'> & {
   readonly freeSpins: null;
 };
 
-const noWinOutcome = fixture as unknown as NoWinOutcome;
+const outcomes = [noWin, anticipation] as unknown as readonly NoWinOutcome[];
 
 export class MockSpinApi implements SpinApi {
   private readonly results = new Map<string, SpinResult>();
+  private nextOutcomeIndex = 0;
 
   constructor(private balance: number) {}
 
@@ -36,12 +38,13 @@ export class MockSpinApi implements SpinApi {
 
     this.balance -= bet;
     const result: SpinResult = {
-      ...noWinOutcome,
+      ...outcomes[this.nextOutcomeIndex],
       requestId,
       bet,
       balance: this.balance,
     };
     this.results.set(requestId, result);
+    this.nextOutcomeIndex = (this.nextOutcomeIndex + 1) % outcomes.length;
     return result;
   }
 }
