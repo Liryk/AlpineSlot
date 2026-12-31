@@ -1,8 +1,9 @@
-import { Application, Assets, Container, type Texture } from 'pixi.js';
+import { Application, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { SlotHud } from './game/hud/slot-hud';
 import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
+import { SymbolTextures } from './game/symbol-textures';
 import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
 import initialReels from './game/initial-reels.json';
 import { ReelGrid } from './slot/reels/reel-grid';
@@ -13,16 +14,6 @@ const slotWidth = 792;
 const reelAreaHeight = 492;
 const bottomPadding = 24;
 const host = document.querySelector<HTMLElement>('#app');
-
-async function loadSymbols(symbols: readonly string[]): Promise<Texture[]> {
-  return Promise.all(
-    symbols.map((id) =>
-      Assets.load<Texture>(
-        `${import.meta.env.BASE_URL}assets/symbols/${id}.png`,
-      ),
-    ),
-  );
-}
 
 async function start(): Promise<void> {
   if (!host) {
@@ -36,8 +27,9 @@ async function start(): Promise<void> {
   });
 
   const planBuilder = new SpinPlanBuilder();
-  const textures = await Promise.all(initialReels.reels.map(loadSymbols));
-  const grid = new ReelGrid(textures);
+  const symbols = await SymbolTextures.load();
+  const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
+  const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
   const scene = new Container();
 
@@ -65,14 +57,12 @@ async function start(): Promise<void> {
     {
       updateControls: (controls) => hud.updateControls(controls),
       startSpin: () => grid.startSpin(),
-      async prepareStop(result) {
+      prepareStop(result) {
         const plan = planBuilder.build(result);
-        return Promise.all(
-          plan.map(async (stop) => ({
-            ...stop,
-            symbols: await loadSymbols(stop.symbols),
-          })),
-        );
+        return plan.map((stop) => ({
+          ...stop,
+          symbols: symbols.resolve(stop.symbols),
+        }));
       },
       stopSpin: (plan) => grid.stopSpin(plan),
       cancelRolling: () => grid.cancelRolling(),

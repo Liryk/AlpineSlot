@@ -57,7 +57,8 @@ export class Reel extends Container {
     }
   }
 
-  start(): void {
+  start(rollingIndex: number): void {
+    this.rollingIndex = rollingIndex;
     this.symbols[0].texture = this.nextRollingTexture();
     this.motionBlur.strengthY = motionBlurStrength;
     this.strip.filters = [this.motionBlur];

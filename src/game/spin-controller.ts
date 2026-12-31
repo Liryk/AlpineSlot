@@ -22,7 +22,7 @@ export interface SpinControls {
 interface SpinView<TSymbol> {
   updateControls(controls: SpinControls): void;
   startSpin(): void;
-  prepareStop(result: SpinResult): Promise<SpinPlan<TSymbol>>;
+  prepareStop(result: SpinResult): SpinPlan<TSymbol>;
   stopSpin(plan: SpinPlan<TSymbol>): Promise<void>;
   cancelRolling(): void;
 }
@@ -98,7 +98,7 @@ export class SpinController<TSymbol> {
     try {
       this.view.startSpin();
       result ??= await this.api.spin({ requestId: crypto.randomUUID(), bet });
-      const plan = await this.view.prepareStop(result);
+      const plan = this.view.prepareStop(result);
       this.transitionTo({ phase: 'Stopping' });
       await this.view.stopSpin(plan);
     } catch (error) {
