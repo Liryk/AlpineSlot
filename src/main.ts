@@ -42,7 +42,10 @@ async function start(): Promise<void> {
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
   const scene = new Container();
-  const viewStack = new ViewStack(scene);
+  const viewStack = new ViewStack(scene, (paused) => {
+    grid.setWinHighlightPaused(paused);
+    hud.setWinCounterPaused(paused);
+  });
   const winBanners = { BIG_WIN: bigWin, MEGA_WIN: megaWin };
   const presentation = new ResultPresentation({
     highlightLines: (lines) => grid.highlightLines(lines),

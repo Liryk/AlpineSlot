@@ -8,12 +8,15 @@ interface StackEntry {
 
 export class ViewStack extends Container {
   private readonly entries: StackEntry[] = [];
-  private restoreInput?: () => void;
+  private restoreContent?: () => void;
   private readonly overlay = new Graphics()
     .rect(-0.5, -0.5, 1, 1)
     .fill({ color: 0x070c18, alpha: 0.7 });
 
-  constructor(private readonly content: Container) {
+  constructor(
+    private readonly content: Container,
+    private readonly setContentPaused?: (paused: boolean) => void,
+  ) {
     super();
     this.overlay.eventMode = 'static';
     this.overlay.on('pointertap', (event) => event.stopPropagation());
@@ -30,8 +33,8 @@ export class ViewStack extends Container {
   }
 
   override destroy(options?: DestroyOptions): void {
-    this.restoreInput?.();
-    this.restoreInput = undefined;
+    this.restoreContent?.();
+    this.restoreContent = undefined;
     super.destroy({
       ...(typeof options === 'object' ? options : {}),
       children: true,
@@ -53,19 +56,21 @@ export class ViewStack extends Container {
 
     this.overlay.visible = !this.isEmpty;
     if (this.isEmpty) {
-      this.restoreInput?.();
-      this.restoreInput = undefined;
+      this.restoreContent?.();
+      this.restoreContent = undefined;
       return;
     }
 
-    if (!this.restoreInput) {
+    if (!this.restoreContent) {
       const { interactiveChildren, accessibleChildren } = this.content;
-      this.restoreInput = () => {
+      this.restoreContent = () => {
         this.content.interactiveChildren = interactiveChildren;
         this.content.accessibleChildren = accessibleChildren;
+        this.setContentPaused?.(false);
       };
       this.content.interactiveChildren = false;
       this.content.accessibleChildren = false;
+      this.setContentPaused?.(true);
     }
 
     // Keep a single dimmer immediately below the top popup.

@@ -68,6 +68,10 @@ export class ReelGrid extends Container {
     }
   }
 
+  setWinHighlightPaused(paused: boolean): void {
+    this.winHighlight.setPaused(paused);
+  }
+
   highlightLines(lines: readonly (readonly Cell[])[]): Promise<void> {
     const symbols = this.reels.map((reel) => reel.visibleSymbols);
     const winners = lines.map((line) =>

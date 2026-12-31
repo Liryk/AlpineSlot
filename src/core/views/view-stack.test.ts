@@ -18,10 +18,12 @@ async function openPopup(stack: ViewStack) {
   return { popup, result };
 }
 
-it('returns input to the previous popup before unlocking the game', async () => {
+it('keeps the game paused and locked until the last popup closes', async () => {
   const game = new Container();
-  const stack = new ViewStack(game);
+  const setPaused = vi.fn<(paused: boolean) => void>();
+  const stack = new ViewStack(game, setPaused);
   const lower = await openPopup(stack);
+  expect(setPaused.mock.calls).toEqual([[true]]);
   const upper = await openPopup(stack);
 
   expect(stack.top).toBe(upper.popup);
@@ -35,12 +37,14 @@ it('returns input to the previous popup before unlocking the game', async () => 
   expect(stack.top).toBe(lower.popup);
   expect(lower.popup.parent?.eventMode).toBe('static');
   expect(game.interactiveChildren).toBe(false);
+  expect(setPaused.mock.calls).toEqual([[true]]);
 
   lower.popup.dismiss();
   await lower.result;
   expect(stack.isEmpty).toBe(true);
   expect(game.interactiveChildren).toBe(true);
   expect(game.accessibleChildren).toBe(true);
+  expect(setPaused.mock.calls).toEqual([[true], [false]]);
 });
 
 it('defers a covered popup close and accepts only the first result', async () => {
@@ -61,10 +65,11 @@ it('defers a covered popup close and accepts only the first result', async () =>
   expect(lower.popup.destroyed).toBe(true);
 });
 
-it('restores the original input settings when opening fails', async () => {
+it('resumes the game and restores input when opening fails', async () => {
   const game = new Container();
   game.accessibleChildren = false;
-  const stack = new ViewStack(game);
+  const setPaused = vi.fn<(paused: boolean) => void>();
+  const stack = new ViewStack(game, setPaused);
   const popup = new TestPopup();
   vi.spyOn(popup, 'open').mockRejectedValueOnce(new Error('Open failed'));
 
@@ -73,4 +78,5 @@ it('restores the original input settings when opening fails', async () => {
   expect(stack.isEmpty).toBe(true);
   expect(game.interactiveChildren).toBe(true);
   expect(game.accessibleChildren).toBe(false);
+  expect(setPaused.mock.calls).toEqual([[true], [false]]);
 });

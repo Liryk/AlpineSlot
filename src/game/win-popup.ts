@@ -12,6 +12,8 @@ export class WinPopup extends Popup {
     const banner = new Sprite(texture);
     banner.anchor.set(0.5);
     banner.scale.set(648 / texture.width);
+    //TODO remove this shoft and add to source image
+    banner.y = -24;
 
     const amount = new Text({
       anchor: 0.5,
@@ -25,7 +27,7 @@ export class WinPopup extends Popup {
       },
     });
     // Both banners have the centre of their amount panel at 81% of the height.
-    amount.y = banner.height * 0.31;
+    amount.y = banner.y + banner.height * 0.31;
     this.addChild(banner, amount);
     this.counter = createWinCounter(amount, win, 2);
     this.once('destroyed', () => {

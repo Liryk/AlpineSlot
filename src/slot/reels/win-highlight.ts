@@ -114,6 +114,10 @@ export class WinHighlight {
     }
   }
 
+  setPaused(paused: boolean): void {
+    this.timeline?.paused(paused);
+  }
+
   stop(): void {
     this.timeline?.kill();
     this.timeline = null;

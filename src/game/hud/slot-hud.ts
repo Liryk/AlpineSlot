@@ -79,6 +79,10 @@ export class SlotHud extends Container {
     this.spin.on('pointertap', onSpin);
   }
 
+  setWinCounterPaused(paused: boolean): void {
+    this.winCounter?.paused(paused);
+  }
+
   private updateWin(amount: number): void {
     if (amount === this.winTarget) return;
 
@@ -91,6 +95,9 @@ export class SlotHud extends Container {
     }
 
     this.winCounter = createWinCounter(this.win, amount, 0.5);
+    this.winCounter.eventCallback('onComplete', () => {
+      this.winCounter = undefined;
+    });
     this.winCounter.play();
   }
 
