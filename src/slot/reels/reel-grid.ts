@@ -4,12 +4,13 @@ import type { SpinPlan } from './spin-plan';
 import { WinHighlight } from './win-highlight';
 
 const viewportPadding = 24;
-type Cell = readonly [reel: number, row: number];
+export type Cell = readonly [reel: number, row: number];
 
 export class ReelGrid extends Container {
   private readonly reels: Reel[];
   private readonly winHighlight = new WinHighlight();
   private rollingOffset = 0;
+  private quickStopping = false;
 
   constructor(
     reels: readonly (readonly Texture[])[],
@@ -30,6 +31,7 @@ export class ReelGrid extends Container {
   }
 
   startSpin(): void {
+    this.quickStopping = false;
     this.winHighlight.stop();
     const count = this.rollingTextures.length;
     const stride = count / this.reels.length;
@@ -48,7 +50,7 @@ export class ReelGrid extends Container {
         const stop = plan[index];
         await reel.stop(stop.symbols, stop.delaySeconds);
 
-        if (plan[index + 1]?.mode === 'anticipation') {
+        if (!this.quickStopping && plan[index + 1]?.mode === 'anticipation') {
           this.reels[index + 1].showAnticipation();
         }
       }),
@@ -56,6 +58,7 @@ export class ReelGrid extends Container {
   }
 
   accelerateStop(): void {
+    this.quickStopping = true;
     for (const reel of this.reels) {
       reel.accelerateStop();
     }
@@ -78,6 +81,15 @@ export class ReelGrid extends Container {
       line.map(([reel, row]) => symbols[reel][row]),
     );
     return this.winHighlight.play(winners);
+  }
+
+  pulseSymbols(cells: readonly Cell[]): Promise<void> {
+    const symbols = this.reels.map((reel) => reel.visibleSymbols);
+    const targets = cells.map(([reel, row]) => symbols[reel][row]);
+    const background = symbols
+      .flat()
+      .filter((symbol) => !targets.includes(symbol));
+    return this.winHighlight.pulse(targets, background);
   }
 
   fit(viewportWidth: number, viewportHeight: number): void {

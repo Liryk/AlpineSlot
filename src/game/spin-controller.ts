@@ -1,31 +1,43 @@
 import type { SpinPlan } from '../slot/reels/spin-plan';
 import type { SpinApi } from './api/spin-api';
-import type { SpinResult } from './api/spin-result';
+import { GameMode, type SpinResult } from './api/spin-result';
 
 const betLevels = [25, 50, 100, 200, 500];
 const initialBet = 100;
 
+export const autoSpinCounts = [10, 25, 50, 100] as const;
+export type AutoSpinCount = (typeof autoSpinCounts)[number];
+
+export enum SpinButtonState {
+  Ready = 'ready',
+  AutoSpin = 'auto-spin',
+  QuickStop = 'quick-stop',
+  Stopping = 'stopping',
+  Presenting = 'presenting',
+  Retry = 'retry',
+  InsufficientBalance = 'insufficient-balance',
+}
+
 type SpinState =
-  | { phase: 'Idle'; requestFailed?: boolean }
+  | { phase: 'Idle' }
   | { phase: 'Spinning' }
   | { phase: 'Stopping' }
   | { phase: 'PresentResult' }
+  | { phase: 'RequestFailed'; requestId: string }
   | { phase: 'PresentationFailed'; result: SpinResult; reelsStopped: boolean };
 
 export interface SpinControls {
+  readonly mode: GameMode;
+  readonly freeSpins: SpinResult['freeSpins'];
+  readonly autoSpinsRemaining: number;
   readonly balance: number;
   readonly bet: number;
   readonly win: number;
   readonly canOpenPaytable: boolean;
   readonly canDecreaseBet: boolean;
   readonly canIncreaseBet: boolean;
-  readonly buttonState:
-    | 'ready'
-    | 'quick-stop'
-    | 'stopping'
-    | 'presenting'
-    | 'retry'
-    | 'insufficient-balance';
+  readonly buttonState: SpinButtonState;
+  readonly canPressSpin: boolean;
 }
 
 interface SpinView<TSymbol> {
@@ -35,12 +47,14 @@ interface SpinView<TSymbol> {
   stopSpin(plan: SpinPlan<TSymbol>): Promise<void>;
   accelerateStop(): void;
   cancelRolling(): void;
-  presentResult(result: SpinResult): Promise<void>;
+  presentResult(result: SpinResult, autoSpin: boolean): Promise<void>;
 }
 
 export class SpinController<TSymbol> {
   private betIndex = betLevels.indexOf(initialBet);
   private win = 0;
+  private freeSpins: SpinResult['freeSpins'] = null;
+  private autoSpinsRemaining = 0;
   private state: SpinState = { phase: 'Idle' };
   private quickStopRequested = false;
 
@@ -50,47 +64,62 @@ export class SpinController<TSymbol> {
     private balance: number,
   ) {}
 
-  private get canChangeBet(): boolean {
-    return this.state.phase === 'Idle';
+  private get mode(): GameMode {
+    return this.freeSpins ? GameMode.FreeSpins : GameMode.Base;
   }
 
-  private getButtonState(bet: number): SpinControls['buttonState'] {
+  private get canChangeBet(): boolean {
+    return this.mode === GameMode.Base && this.state.phase === 'Idle';
+  }
+
+  private getButtonState(bet: number): SpinButtonState {
     switch (this.state.phase) {
       case 'Idle':
-        if (this.balance < bet) {
-          return 'insufficient-balance';
+        if (this.mode === GameMode.Base && this.balance < bet) {
+          return SpinButtonState.InsufficientBalance;
         }
-        return this.state.requestFailed ? 'retry' : 'ready';
+        return SpinButtonState.Ready;
       case 'Spinning':
       case 'Stopping':
-        return this.quickStopRequested ? 'stopping' : 'quick-stop';
+        if (this.quickStopRequested) return SpinButtonState.Stopping;
+        return this.autoSpinsRemaining > 0
+          ? SpinButtonState.AutoSpin
+          : SpinButtonState.QuickStop;
       case 'PresentResult':
-        return 'presenting';
+        return this.autoSpinsRemaining > 0
+          ? SpinButtonState.AutoSpin
+          : SpinButtonState.Presenting;
+      case 'RequestFailed':
       case 'PresentationFailed':
-        return 'retry';
+        return SpinButtonState.Retry;
     }
   }
 
   private transitionTo(state: SpinState): void {
-    if (state.phase === 'Idle') {
-      this.quickStopRequested = false;
-    }
-
     this.state = state;
     this.view.updateControls(this.controls);
   }
 
   get controls(): SpinControls {
     const bet = betLevels[this.betIndex];
+    const buttonState = this.getButtonState(bet);
 
     return {
+      mode: this.mode,
+      freeSpins: this.freeSpins,
+      autoSpinsRemaining: this.autoSpinsRemaining,
       balance: this.balance,
       bet,
       win: this.win,
       canOpenPaytable: this.state.phase === 'Idle',
       canDecreaseBet: this.canChangeBet && this.betIndex > 0,
       canIncreaseBet: this.canChangeBet && this.betIndex < betLevels.length - 1,
-      buttonState: this.getButtonState(bet),
+      buttonState,
+      canPressSpin:
+        buttonState === SpinButtonState.Ready ||
+        buttonState === SpinButtonState.AutoSpin ||
+        buttonState === SpinButtonState.QuickStop ||
+        buttonState === SpinButtonState.Retry,
     };
   }
 
@@ -105,11 +134,19 @@ export class SpinController<TSymbol> {
     this.transitionTo({ phase: 'Idle' });
   }
 
-  async spin(): Promise<void> {
-    const { bet, buttonState } = this.controls;
+  async spin(count?: AutoSpinCount): Promise<void> {
+    const { bet, buttonState, canPressSpin } = this.controls;
+    if (!canPressSpin) return;
 
-    if (buttonState === 'quick-stop') {
-      this.quickStopRequested = true;
+    if (count !== undefined) {
+      if (buttonState !== SpinButtonState.Ready) return;
+      this.autoSpinsRemaining = count;
+    } else if (
+      buttonState === SpinButtonState.QuickStop ||
+      buttonState === SpinButtonState.AutoSpin
+    ) {
+      this.autoSpinsRemaining = 0;
+      this.quickStopRequested = this.state.phase !== 'PresentResult';
       this.view.updateControls(this.controls);
       if (this.state.phase === 'Stopping') {
         this.view.accelerateStop();
@@ -117,27 +154,47 @@ export class SpinController<TSymbol> {
       return;
     }
 
-    if (buttonState !== 'ready' && buttonState !== 'retry') {
-      return;
-    }
+    do {
+      const paid = this.mode === GameMode.Base;
+      await this.playRound(bet);
+      if (paid && this.autoSpinsRemaining > 0) {
+        this.autoSpinsRemaining--;
+      }
+    } while (
+      this.mode === GameMode.FreeSpins ||
+      (this.autoSpinsRemaining > 0 && this.balance >= bet)
+    );
 
+    this.autoSpinsRemaining = 0;
+    this.transitionTo({ phase: 'Idle' });
+  }
+
+  private async playRound(bet: number): Promise<void> {
     const retry = this.state.phase === 'PresentationFailed' ? this.state : null;
     let result = retry?.result;
+    const requestId =
+      this.state.phase === 'RequestFailed'
+        ? this.state.requestId
+        : (result?.requestId ?? crypto.randomUUID());
 
     try {
       if (!result || !retry?.reelsStopped) {
         this.win = 0;
         this.transitionTo({ phase: 'Spinning' });
         this.view.startSpin();
-        result ??= await this.api.spin({ requestId: crypto.randomUUID(), bet });
+        result ??= await this.api.spin({ requestId, bet });
         await this.stopReels(result);
       }
 
       this.balance = result.balance;
       this.win = result.win;
+      if (result.mode === GameMode.FreeSpins) {
+        this.freeSpins = result.freeSpins;
+      }
       this.transitionTo({ phase: 'PresentResult' });
-      await this.view.presentResult(result);
+      await this.view.presentResult(result, this.autoSpinsRemaining > 0);
     } catch (error) {
+      this.autoSpinsRemaining = 0;
       const reelsStopped = this.state.phase === 'PresentResult';
       if (!reelsStopped) {
         this.view.cancelRolling();
@@ -150,12 +207,18 @@ export class SpinController<TSymbol> {
           reelsStopped,
         });
       } else {
-        this.transitionTo({ phase: 'Idle', requestFailed: true });
+        this.transitionTo({ phase: 'RequestFailed', requestId });
       }
       throw error;
     }
 
-    this.transitionTo({ phase: 'Idle' });
+    this.quickStopRequested = false;
+    const bonus = result.freeSpins;
+    if (bonus?.event === 'TRIGGER') {
+      this.freeSpins = bonus;
+    } else if (bonus?.event === 'FINISH') {
+      this.freeSpins = null;
+    }
   }
 
   private async stopReels(result: SpinResult): Promise<void> {

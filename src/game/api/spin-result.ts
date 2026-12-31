@@ -1,6 +1,11 @@
 /** Amounts are whole demo credits. A bet of 100 costs 100 credits. */
 type Credits = number;
 
+export enum GameMode {
+  Base = 'BASE',
+  FreeSpins = 'FREE_SPINS',
+}
+
 type SymbolId = string;
 type ReelIndex = 0 | 1 | 2 | 3 | 4;
 type RowIndex = 0 | 1 | 2;
@@ -46,12 +51,12 @@ interface SpinResultFields {
 export type SpinResult = SpinResultFields &
   (
     | {
-        readonly mode: 'BASE';
+        readonly mode: GameMode.Base;
         readonly freeSpins:
           (FreeSpinsState & { readonly event: 'TRIGGER' }) | null;
       }
     | {
-        readonly mode: 'FREE_SPINS';
+        readonly mode: GameMode.FreeSpins;
         readonly freeSpins: FreeSpinsState & {
           readonly event: 'CONTINUE' | 'RETRIGGER' | 'FINISH';
         };

@@ -3,6 +3,7 @@ import { Container, Graphics, type Sprite } from 'pixi.js';
 import { symbolSize } from './reel';
 
 const linePauseSeconds = 0.3;
+const pulseStaggerSeconds = 0.12;
 
 class WinFrame extends Container {
   private readonly clip = new Graphics()
@@ -46,6 +47,7 @@ class WinFrame extends Container {
 export class WinHighlight {
   private readonly frames: WinFrame[] = [];
   private readonly active = new Map<Sprite, WinFrame>();
+  private dimmed: Sprite[] = [];
   private timeline: gsap.core.Timeline | null = null;
 
   private frameFor(symbol: Sprite): WinFrame {
@@ -114,6 +116,52 @@ export class WinHighlight {
     }
   }
 
+  async pulse(symbols: Sprite[], background: Sprite[]): Promise<void> {
+    this.stop();
+    if (!symbols.length) return;
+
+    const timeline = gsap.timeline({
+      paused: true,
+      defaults: { ease: 'sine.inOut' },
+    });
+    this.timeline = timeline;
+    this.dimmed = background;
+    try {
+      const borders = symbols.map((symbol) => this.frameFor(symbol).border);
+      const scales = symbols.map((symbol) => symbol.scale);
+      const stagger = pulseStaggerSeconds;
+      timeline
+        .to(background, { alpha: 0.38, duration: 0.2 }, 0)
+        .to(borders, { alpha: 1, duration: 0.15, stagger }, 0)
+        .to(
+          scales,
+          {
+            x: 1.13,
+            y: 1.13,
+            duration: 0.28,
+            ease: 'back.out(2)',
+            stagger,
+          },
+          0,
+        )
+        .to(scales, { x: 1.02, y: 1.02, duration: 0.16 })
+        .to(borders, { alpha: 0.45, duration: 0.16 }, '<')
+        .to(scales, { x: 1.18, y: 1.18, duration: 0.2 })
+        .to(borders, { alpha: 1, duration: 0.2 }, '<')
+        .to(scales, { x: 1, y: 1, duration: 0.3 })
+        .to(borders, { alpha: 0, duration: 0.3 }, '<')
+        .to(background, { alpha: 1, duration: 0.3 }, '<');
+
+      await new Promise<void>((resolve) => {
+        timeline.eventCallback('onComplete', resolve);
+        timeline.eventCallback('onInterrupt', resolve);
+        timeline.play();
+      });
+    } finally {
+      if (this.timeline === timeline) this.stop();
+    }
+  }
+
   setPaused(paused: boolean): void {
     this.timeline?.paused(paused);
   }
@@ -121,6 +169,10 @@ export class WinHighlight {
   stop(): void {
     this.timeline?.kill();
     this.timeline = null;
+    for (const symbol of this.dimmed) {
+      symbol.alpha = 1;
+    }
+    this.dimmed = [];
     for (const [symbol, frame] of this.active) {
       frame.detach(symbol);
     }

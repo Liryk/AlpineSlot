@@ -1,0 +1,37 @@
+{
+  "reels": [
+    ["HIGH_1", "SCATTER", "HIGH_2"],
+    ["10", "WILD", "HIGH_3"],
+    ["HIGH_2", "SCATTER", "HIGH_1"],
+    ["Q", "WILD", "A"],
+    ["HIGH_1", "SCATTER", "HIGH_2"]
+  ],
+  "win": 7500,
+  "winType": "MEGA_WIN",
+  "winLines": [
+    {
+      "lineId": 4,
+      "paySymbol": "HIGH_1",
+      "positions": [
+        [0, 0],
+        [1, 1],
+        [2, 2],
+        [3, 1],
+        [4, 0]
+      ],
+      "amount": 5000
+    },
+    {
+      "lineId": 5,
+      "paySymbol": "HIGH_2",
+      "positions": [
+        [0, 2],
+        [1, 1],
+        [2, 0],
+        [3, 1],
+        [4, 2]
+      ],
+      "amount": 2500
+    }
+  ]
+}

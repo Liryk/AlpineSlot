@@ -75,8 +75,7 @@ export class Reel extends Container {
   }
 
   showAnticipation(): void {
-    // A negative timeline time means the reel is still waiting to brake.
-    if (this.stopTimeline && this.stopTimeline.rawTime() < 0) {
+    if (this.stopTimeline) {
       this.anticipation.show();
     }
   }

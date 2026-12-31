@@ -9,35 +9,37 @@ export class ReelAnticipation extends Graphics {
     this.visible = false;
     this.eventMode = 'none';
 
+    this.roundRect(0, 0, width, height, 10).fill({
+      color: 0xffb52c,
+      alpha: 0.16,
+    });
+
     const outline = (strokeWidth: number, color: number, alpha: number) => {
-      this.roundRect(1, 1, width - 2, height - 2, 9).stroke({
+      this.roundRect(4, 4, width - 8, height - 8, 9).stroke({
         width: strokeWidth,
         color,
         alpha,
       });
     };
 
-    outline(24, 0xff9200, 0.08);
-    outline(16, 0xffa400, 0.16);
-    outline(10, 0xffb400, 0.32);
-    outline(6, 0xffa000, 0.9);
-    outline(3, 0xffdf63, 1);
-    outline(1, 0xfffce1, 1);
+    outline(28, 0xff9200, 0.14);
+    outline(18, 0xffa400, 0.3);
+    outline(10, 0xff9200, 1);
+    outline(6, 0xffd439, 1);
+    outline(3, 0xfffce1, 1);
   }
 
   show(): void {
     this.reset();
+    this.alpha = 1;
     this.visible = true;
-    this.animation = gsap
-      .timeline()
-      .to(this, { alpha: 1, duration: 0.14, ease: 'power2.out' })
-      .to(this, {
-        alpha: 0.56,
-        duration: 0.23,
-        ease: 'sine.inOut',
-        repeat: -1,
-        yoyo: true,
-      });
+    this.animation = gsap.to(this, {
+      alpha: 0.5,
+      duration: 0.23,
+      ease: 'sine.inOut',
+      repeat: -1,
+      yoyo: true,
+    });
   }
 
   fadeOut(duration: number): void {

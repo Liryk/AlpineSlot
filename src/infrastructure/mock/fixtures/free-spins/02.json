@@ -1,0 +1,12 @@
+{
+  "reels": [
+    ["HIGH_1", "Q", "10"],
+    ["J", "HIGH_3", "A"],
+    ["HIGH_4", "10", "K"],
+    ["K", "SCATTER", "J"],
+    ["Q", "A", "HIGH_2"]
+  ],
+  "win": 0,
+  "winType": "NONE",
+  "winLines": []
+}

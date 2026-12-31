@@ -1,0 +1,24 @@
+{
+  "reels": [
+    ["Q", "A", "HIGH_2"],
+    ["K", "A", "SCATTER"],
+    ["A", "HIGH_4", "10"],
+    ["SCATTER", "A", "HIGH_1"],
+    ["J", "K", "HIGH_3"]
+  ],
+  "win": 500,
+  "winType": "NORMAL",
+  "winLines": [
+    {
+      "lineId": 16,
+      "paySymbol": "A",
+      "positions": [
+        [0, 1],
+        [1, 1],
+        [2, 0],
+        [3, 1]
+      ],
+      "amount": 500
+    }
+  ]
+}

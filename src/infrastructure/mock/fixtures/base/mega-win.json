@@ -1,5 +1,4 @@
 {
-  "mode": "BASE",
   "reels": [
     ["HIGH_1", "J", "HIGH_2"],
     ["10", "WILD", "HIGH_3"],
@@ -34,6 +33,5 @@
       ],
       "amount": 2500
     }
-  ],
-  "freeSpins": null
+  ]
 }

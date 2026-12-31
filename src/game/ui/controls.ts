@@ -26,7 +26,7 @@ interface ButtonOptions {
 }
 
 export class Button extends Container {
-  private readonly caption: Text;
+  protected readonly caption: Text;
 
   constructor(
     text: string,
