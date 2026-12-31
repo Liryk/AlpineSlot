@@ -14,6 +14,7 @@ type SpinState =
 export interface SpinControls {
   readonly balance: number;
   readonly bet: number;
+  readonly win: number;
   readonly canDecreaseBet: boolean;
   readonly canIncreaseBet: boolean;
   readonly buttonState:
@@ -35,6 +36,7 @@ interface SpinView<TSymbol> {
 
 export class SpinController<TSymbol> {
   private betIndex = betLevels.indexOf(initialBet);
+  private win = 0;
   private state: SpinState = { phase: 'Idle' };
   private quickStopRequested = false;
 
@@ -78,6 +80,7 @@ export class SpinController<TSymbol> {
     return {
       balance: this.balance,
       bet,
+      win: this.win,
       canDecreaseBet: this.canChangeBet && this.betIndex > 0,
       canIncreaseBet: this.canChangeBet && this.betIndex < betLevels.length - 1,
       buttonState: this.getButtonState(bet),
@@ -113,6 +116,7 @@ export class SpinController<TSymbol> {
 
     let result =
       this.state.phase === 'PresentationFailed' ? this.state.result : null;
+    this.win = 0;
     this.transitionTo({ phase: 'Spinning' });
 
     try {
@@ -138,6 +142,7 @@ export class SpinController<TSymbol> {
     }
 
     this.balance = result.balance;
+    this.win = result.win;
     this.transitionTo({ phase: 'Idle' });
   }
 }
