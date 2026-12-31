@@ -1,5 +1,5 @@
 import type { SpinRequest } from '../../game/api/spin-api';
-import type { SpinResult } from '../../game/api/spin-result';
+import { GameMode, type SpinResult } from '../../game/api/spin-result';
 import { baseSpins, freeSpins } from './spin-scenario';
 
 const fixtureBet = 100;
@@ -49,7 +49,7 @@ export class MockSpinSession {
       if (awarded) this.bonus = { ...state, bet, nextIndex: 0 };
       return {
         ...spin,
-        mode: 'BASE',
+        mode: GameMode.Base,
         balance: this.balance,
         freeSpins: awarded ? { ...state, awarded, event: 'TRIGGER' } : null,
       };
@@ -69,7 +69,7 @@ export class MockSpinSession {
     }
     return {
       ...spin,
-      mode: 'FREE_SPINS',
+      mode: GameMode.FreeSpins,
       balance: this.balance,
       freeSpins: {
         ...state,

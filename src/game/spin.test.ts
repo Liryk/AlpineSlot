@@ -2,14 +2,14 @@ import { expect, it, vi } from 'vitest';
 import { stopDurationSeconds } from '../slot/reels/reel-timing';
 import type { SpinPlan } from '../slot/reels/spin-plan';
 import type { SpinApi } from './api/spin-api';
-import type { SpinResult } from './api/spin-result';
+import { GameMode, type SpinResult } from './api/spin-result';
 import { ResultPresentation } from './result-presentation';
 import { SpinController } from './spin-controller';
 import { SpinPlanBuilder } from './spin-plan-builder';
 
 const result: SpinResult = {
   requestId: 'spin-1',
-  mode: 'BASE',
+  mode: GameMode.Base,
   bet: 100,
   balance: 900,
   reels: [

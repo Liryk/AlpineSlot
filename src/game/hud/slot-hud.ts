@@ -1,20 +1,26 @@
 import type { gsap } from 'gsap';
 import { Container, Graphics } from 'pixi.js';
-import type { SpinControls } from '../spin-controller';
+import { GameMode } from '../api/spin-result';
+import { SpinButtonState, type SpinControls } from '../spin-controller';
 import { Button, uiText } from '../ui/controls';
 import { createWinCounter, creditsFormat } from '../ui/win-counter';
 
 const width = 744;
 const height = 76;
 
+const spinLabel = 'Spin';
+const readyLabels = {
+  [GameMode.Base]: spinLabel,
+  [GameMode.FreeSpins]: 'Free Spin',
+};
+
 const spinLabels = {
-  ready: 'Spin',
-  'quick-stop': 'Quick Stop',
-  stopping: 'Stopping…',
-  presenting: 'Spin',
-  retry: 'Try again',
-  'insufficient-balance': 'Low balance',
-} satisfies Record<SpinControls['buttonState'], string>;
+  [SpinButtonState.QuickStop]: 'Quick Stop',
+  [SpinButtonState.Stopping]: 'Stopping…',
+  [SpinButtonState.Presenting]: spinLabel,
+  [SpinButtonState.Retry]: 'Try again',
+  [SpinButtonState.InsufficientBalance]: 'Low balance',
+};
 
 export class SlotHud extends Container {
   private readonly paytable = new Button('Paytable', 'Paytable', 108, {
@@ -27,7 +33,9 @@ export class SlotHud extends Container {
   private winCounter?: gsap.core.Timeline;
   private readonly decreaseBet = new Button('−', 'Decrease bet', 56);
   private readonly increaseBet = new Button('+', 'Increase bet', 56);
-  private readonly spin = new Button('Spin', 'Spin', 168, { accent: true });
+  private readonly spin = new Button(spinLabel, spinLabel, 168, {
+    accent: true,
+  });
 
   constructor() {
     super();
@@ -108,11 +116,11 @@ export class SlotHud extends Container {
     this.paytable.setEnabled(controls.canOpenPaytable);
     this.decreaseBet.setEnabled(controls.canDecreaseBet);
     this.increaseBet.setEnabled(controls.canIncreaseBet);
-    this.spin.setLabel(spinLabels[controls.buttonState]);
-    this.spin.setEnabled(
-      controls.buttonState === 'ready' ||
-        controls.buttonState === 'quick-stop' ||
-        controls.buttonState === 'retry',
-    );
+    const label =
+      controls.buttonState === SpinButtonState.Ready
+        ? readyLabels[controls.mode]
+        : spinLabels[controls.buttonState];
+    this.spin.setLabel(label);
+    this.spin.setEnabled(controls.canPressSpin);
   }
 }
