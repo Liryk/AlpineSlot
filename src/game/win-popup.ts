@@ -3,6 +3,9 @@ import { Rectangle, Sprite, Text, type Texture } from 'pixi.js';
 import { Popup } from '../core/views/popup';
 import { createWinCounter, creditsFormat } from './ui/win-counter';
 
+const countDuration = 2;
+const finalAmountHold = 1.5;
+
 export class WinPopup extends Popup {
   private readonly counter: gsap.core.Timeline;
 
@@ -12,8 +15,6 @@ export class WinPopup extends Popup {
     const banner = new Sprite(texture);
     banner.anchor.set(0.5);
     banner.scale.set(648 / texture.width);
-    //TODO remove this shoft and add to source image
-    banner.y = -24;
 
     const amount = new Text({
       anchor: 0.5,
@@ -26,10 +27,14 @@ export class WinPopup extends Popup {
         stroke: { color: 0x020d32, width: 4 },
       },
     });
-    // Both banners have the centre of their amount panel at 81% of the height.
-    amount.y = banner.y + banner.height * 0.31;
+    // Both PNGs place the amount panel at 70.5% of the image height.
+    amount.y = banner.height * (0.705 - banner.anchor.y);
     this.addChild(banner, amount);
-    this.counter = createWinCounter(amount, win, 2);
+    this.counter = createWinCounter(amount, win, countDuration, '').call(
+      () => this.finish(),
+      [],
+      countDuration + finalAmountHold,
+    );
     this.once('destroyed', () => {
       this.counter.kill();
     });
@@ -41,12 +46,19 @@ export class WinPopup extends Popup {
     this.accessible = true;
     this.accessibleType = 'button';
     this.accessibleTitle = `Won ${creditsFormat.format(win)} credits. Continue`;
-    this.on('pointertap', () => this.finish());
+    this.on('pointertap', () => {
+      if (this.state !== 'Active') return;
+      if (this.counter.time() < countDuration) {
+        this.counter.time(countDuration, false);
+        return;
+      }
+      this.finish();
+    });
   }
 
-  override open(): Promise<void> {
+  override async open(): Promise<void> {
+    await super.open();
     this.counter.play();
-    return super.open();
   }
 
   override close(): Promise<void> {
