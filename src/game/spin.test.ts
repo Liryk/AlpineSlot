@@ -30,7 +30,11 @@ it.each(['BIG_WIN', 'MEGA_WIN', 'NORMAL'] as const)(
   async (winType) => {
     const showWin = vi.fn(() => Promise.resolve());
     const highlightLines = vi.fn(() => Promise.resolve());
-    const presentation = new ResultPresentation({ highlightLines, showWin });
+    const presentation = new ResultPresentation({
+      highlightLines,
+      showWin,
+      showFreeSpinsIntro: () => Promise.resolve(),
+    });
     const line: SpinResult['winLines'][number] = {
       lineId: 1,
       paySymbol: 'A',

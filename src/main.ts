@@ -1,6 +1,7 @@
 import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
+import { FreeSpinsIntroPopup } from './game/free-spins-intro-popup';
 import { SlotHud } from './game/hud/slot-hud';
 import { PaytablePopup } from './game/paytable-popup';
 import { ResultPresentation } from './game/result-presentation';
@@ -32,12 +33,14 @@ async function start(): Promise<void> {
 
   const planBuilder = new SpinPlanBuilder();
   const popupAssets = `${import.meta.env.BASE_URL}assets/popups`;
-  const [symbols, paytable, bigWin, megaWin] = await Promise.all([
-    SymbolTextures.load(),
-    Assets.load<Texture>(`${popupAssets}/paytable.png`),
-    Assets.load<Texture>(`${popupAssets}/big-win.png`),
-    Assets.load<Texture>(`${popupAssets}/mega-win.png`),
-  ]);
+  const [symbols, paytable, bigWin, megaWin, freeSpinsBanner] =
+    await Promise.all([
+      SymbolTextures.load(),
+      Assets.load<Texture>(`${popupAssets}/paytable.png`),
+      Assets.load<Texture>(`${popupAssets}/big-win.png`),
+      Assets.load<Texture>(`${popupAssets}/mega-win.png`),
+      Assets.load<Texture>(`${popupAssets}/free-spins.png`),
+    ]);
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const hud = new SlotHud();
@@ -51,6 +54,8 @@ async function start(): Promise<void> {
     highlightLines: (lines) => grid.highlightLines(lines),
     showWin: (type, amount) =>
       viewStack.show(new WinPopup(winBanners[type], amount)),
+    showFreeSpinsIntro: (awarded) =>
+      viewStack.show(new FreeSpinsIntroPopup(freeSpinsBanner, awarded)),
   });
 
   grid.fit(slotWidth, reelAreaHeight);

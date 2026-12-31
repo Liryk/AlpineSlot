@@ -9,15 +9,15 @@ const width = 744;
 const height = 76;
 
 const spinLabel = 'Spin';
-const readyLabels = {
+const presentingLabels = {
   [GameMode.Base]: spinLabel,
   [GameMode.FreeSpins]: 'Free Spin',
 };
 
 const spinLabels = {
+  [SpinButtonState.Ready]: spinLabel,
   [SpinButtonState.QuickStop]: 'Quick Stop',
   [SpinButtonState.Stopping]: 'Stopping…',
-  [SpinButtonState.Presenting]: spinLabel,
   [SpinButtonState.Retry]: 'Try again',
   [SpinButtonState.InsufficientBalance]: 'Low balance',
 };
@@ -117,8 +117,8 @@ export class SlotHud extends Container {
     this.decreaseBet.setEnabled(controls.canDecreaseBet);
     this.increaseBet.setEnabled(controls.canIncreaseBet);
     const label =
-      controls.buttonState === SpinButtonState.Ready
-        ? readyLabels[controls.mode]
+      controls.buttonState === SpinButtonState.Presenting
+        ? presentingLabels[controls.mode]
         : spinLabels[controls.buttonState];
     this.spin.setLabel(label);
     this.spin.setEnabled(controls.canPressSpin);
