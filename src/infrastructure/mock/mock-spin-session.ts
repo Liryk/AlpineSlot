@@ -1,17 +1,10 @@
 import type { SpinRequest } from '../../game/api/spin-api';
 import { GameMode, type SpinResult } from '../../game/api/spin-result';
+import type { Bonus } from './mock-session-snapshot';
 import { baseSpins, freeSpins } from './spin-scenario';
 
 const fixtureBet = 100;
 const awardsByScatterCount = [0, 0, 0, 5, 8, 12];
-
-interface Bonus {
-  readonly bet: number;
-  readonly remaining: number;
-  readonly total: number;
-  readonly totalWin: number;
-  readonly nextIndex: number;
-}
 
 export class MockSpinSession {
   private nextBaseIndex = 0;

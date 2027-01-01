@@ -1,9 +1,7 @@
 import type { SpinPlan } from '../slot/reels/spin-plan';
 import type { SpinApi } from './api/spin-api';
 import { GameMode, type SpinResult } from './api/spin-result';
-
-const betLevels = [25, 50, 100, 200, 500];
-const initialBet = 100;
+import { betLevels, initialBet } from './bet';
 
 export const autoSpinCounts = [10, 25, 50, 100] as const;
 export type AutoSpinCount = (typeof autoSpinCounts)[number];

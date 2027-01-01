@@ -1,13 +1,11 @@
 import type { SpinApi, SpinRequest } from '../../game/api/spin-api';
 import type { SpinResult } from '../../game/api/spin-result';
+import type { SettledSpin } from './mock-session-snapshot';
 import { MockSpinSession } from './mock-spin-session';
 
 export class MockSpinApi implements SpinApi {
   private readonly session: MockSpinSession;
-  private readonly results = new Map<
-    string,
-    { requestedBet: number; result: SpinResult }
-  >();
+  private readonly results = new Map<string, SettledSpin>();
 
   constructor(balance: number) {
     this.session = new MockSpinSession(balance);
