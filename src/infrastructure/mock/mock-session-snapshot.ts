@@ -18,10 +18,13 @@ export interface SettledSpin {
   readonly result: SpinResult;
 }
 
-export interface MockSessionSnapshot {
+export interface MockSessionState {
   readonly balance: number;
   readonly nextBaseIndex: number;
   readonly bonus: Bonus | null;
+}
+
+export interface MockSessionSnapshot extends MockSessionState {
   readonly results: readonly SettledSpin[];
 }
 

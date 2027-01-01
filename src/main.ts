@@ -13,6 +13,7 @@ import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
 import { SymbolTextures } from './game/symbol-textures';
 import { WinPopup } from './game/win-popup';
+import { mockSessionStorage } from './infrastructure/browser-session-storage';
 import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
 import initialReels from './game/initial-reels.json';
 import { ReelGrid } from './slot/reels/reel-grid';
@@ -29,6 +30,7 @@ async function start(): Promise<void> {
     throw new Error('PixiJS mount point is missing.');
   }
 
+  const api = new MockSpinApi(initialBalance, mockSessionStorage);
   const app = new Application();
   await app.init({
     background: '#151923',
@@ -94,7 +96,7 @@ async function start(): Promise<void> {
   host.append(app.canvas);
 
   const controller = new SpinController<Texture>(
-    new MockSpinApi(initialBalance),
+    api,
     {
       updateControls: (controls) => hud.updateControls(controls),
       startSpin: () => grid.startSpin(),
@@ -111,7 +113,7 @@ async function start(): Promise<void> {
       presentResult: (result, autoSpin) =>
         presentation.present(result, autoSpin),
     },
-    initialBalance,
+    api.balance,
   );
 
   hud.updateControls(controller.controls);
