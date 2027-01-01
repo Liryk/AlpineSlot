@@ -8,6 +8,7 @@ interface StackEntry {
 
 export class ViewStack extends Container {
   private readonly entries: StackEntry[] = [];
+  private viewport?: { width: number; height: number; scale: number };
   private restoreContent?: () => void;
   private readonly overlay = new Graphics()
     .rect(-0.5, -0.5, 1, 1)
@@ -42,11 +43,16 @@ export class ViewStack extends Container {
   }
 
   resize(width: number, height: number, scale: number): void {
+    this.viewport = { width, height, scale };
     this.position.set(width / 2, height / 2);
-    this.scale.set(scale);
-    if (scale > 0) {
-      this.overlay.scale.set(width / scale, height / scale);
-    }
+    this.overlay.scale.set(width, height);
+    for (const entry of this.entries) this.fitLayer(entry);
+  }
+
+  private fitLayer({ layer, popup }: StackEntry): void {
+    if (!this.viewport) return;
+    const { width, height, scale } = this.viewport;
+    layer.scale.set(popup.fit(width, height, scale));
   }
 
   private syncLayers(): void {
@@ -98,6 +104,7 @@ export class ViewStack extends Container {
       this.addChild(entry.layer);
       this.syncLayers();
       entry.layer.addChild(popup);
+      this.fitLayer(entry);
       await popup.open();
       this.syncLayers();
       const result = await popup.result;

@@ -21,6 +21,10 @@ export abstract class Popup<TResult = void> extends Container {
     return this.phase;
   }
 
+  fit(width: number, height: number, scale: number): number {
+    return scale;
+  }
+
   async open(): Promise<void> {
     if (this.destroyed || this.phase !== 'Closed' || !this.completion) {
       throw new Error('A popup can only be opened once.');

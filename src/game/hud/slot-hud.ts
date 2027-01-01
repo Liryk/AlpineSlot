@@ -12,7 +12,9 @@ import { createWinCounter, creditsFormat } from '../ui/win-counter';
 import { AutoSpinMenu } from './auto-spin-menu';
 import { SpinButton } from './spin-button';
 
-const controlsWidth = 744;
+const maxControlsWidth = 960;
+const panelInset = 60;
+const maxHeightShare = 0.2;
 const betX = 106;
 const freeSpinsBetX = 60;
 
@@ -36,6 +38,8 @@ function betDisplay(texture: Texture, label: string, value: Text): Container {
 
 export class SlotHud extends Container {
   private readonly panel: NineSliceSprite;
+  private readonly betControls = new Container();
+  private readonly spinControls = new Container();
   private readonly paytable: Button;
   private readonly balance = uiText('', 13, 0xc3d4e5, true);
   readonly balanceField = new Container();
@@ -58,6 +62,7 @@ export class SlotHud extends Container {
     });
 
     this.panel = new NineSliceSprite(panelTexture);
+    this.panel.anchor.set(0.5, 0);
     this.panel.eventMode = 'none';
 
     this.paytable = new Button('', 'Paytable', 50, {
@@ -81,12 +86,11 @@ export class SlotHud extends Container {
       width: 232,
       height: 68,
     });
-    const center = controlsWidth / 2;
     const winCaption = uiText('WIN', 10, 0xc3d4e5, true);
-    winDisplay.position.set(center, 4);
-    winCaption.position.set(center, 22);
-    this.win.position.set(center, 37);
-    this.balanceField.position.set(center, 53);
+    winDisplay.y = 4;
+    winCaption.y = 22;
+    this.win.y = 37;
+    this.balanceField.y = 53;
     this.balanceField.addChild(this.balance);
 
     this.paytable.position.set(0, 8);
@@ -94,37 +98,45 @@ export class SlotHud extends Container {
     this.betField.position.set(betX, 8);
     this.increaseBet.position.set(202, 8);
     this.totalWinField.position.set(157, 8);
-    this.spin.position.set(controlsWidth - this.spin.width, 8);
-    this.autoSpinMenu.position.set(
-      this.spin.x + this.spin.width / 2,
-      this.spin.y - 10,
-    );
-
-    this.addChild(
-      this.panel,
+    this.betControls.addChild(
       this.paytable,
       this.decreaseBet,
       this.betField,
       this.increaseBet,
       this.totalWinField,
+    );
+
+    this.spin.position.set(-this.spin.width, 8);
+    this.autoSpinMenu.position.set(-this.spin.width / 2, this.spin.y - 10);
+    this.spinControls.addChild(this.spin, this.autoSpinMenu);
+
+    this.addChild(
+      this.panel,
+      this.betControls,
       winDisplay,
       winCaption,
       this.win,
       this.balanceField,
-      this.spin,
-      this.autoSpinMenu,
+      this.spinControls,
     );
   }
 
   fit(width: number, height: number, sceneScale: number): void {
-    const scale = Math.min(sceneScale, width / this.panel.texture.width);
+    const scale = Math.min(
+      Math.max(1, sceneScale),
+      width / this.panel.texture.width,
+      (height * maxHeightShare) / this.panel.height,
+    );
     this.scale.set(scale);
     this.panel.width = width / scale;
-    this.panel.x = (controlsWidth - this.panel.width) / 2;
-    this.position.set(
-      (width - controlsWidth * scale) / 2,
-      height - this.panel.height * scale,
+    this.position.set(width / 2, height - this.panel.height * scale);
+
+    const controlsWidth = Math.min(
+      maxControlsWidth,
+      this.panel.width - panelInset * 2,
     );
+    this.betControls.x = -controlsWidth / 2;
+    this.spinControls.x = controlsWidth / 2;
   }
 
   bindControls(

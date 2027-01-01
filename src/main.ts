@@ -130,14 +130,16 @@ async function start(): Promise<void> {
     );
     backdrop.x = width / 2;
 
-    const scale = Math.min(width / slotWidth, height / slotHeight);
-    hud.fit(width, height, scale);
-    reels.scale.set(scale);
+    const sceneScale = Math.min(width / slotWidth, height / slotHeight);
+    hud.fit(width, height, sceneScale);
+
+    const reelScale = Math.min(width / slotWidth, hud.y / reelAreaHeight);
+    reels.scale.set(reelScale);
     reels.position.set(
-      (width - slotWidth * scale) / 2,
-      (hud.y - reelAreaHeight * scale) / 2,
+      (width - slotWidth * reelScale) / 2,
+      (hud.y - reelAreaHeight * reelScale) / 2,
     );
-    viewStack.resize(width, height, scale);
+    viewStack.resize(width, height, sceneScale);
   };
 
   app.renderer.on('resize', fitScene);
