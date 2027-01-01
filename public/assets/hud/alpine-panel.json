@@ -1,0 +1,14 @@
+{
+  "frames": {
+    "alpine-panel": {
+      "frame": { "x": 6, "y": 272, "w": 2160, "h": 190 },
+      "trimmed": false,
+      "borders": { "left": 56, "right": 56, "top": 30, "bottom": 30 }
+    }
+  },
+  "meta": {
+    "image": "alpine-panel.png",
+    "size": { "w": 2172, "h": 724 },
+    "scale": "2.5"
+  }
+}

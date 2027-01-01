@@ -1,13 +1,12 @@
 import type { gsap } from 'gsap';
-import { Container, Graphics, type Text } from 'pixi.js';
+import { Container, NineSliceSprite, type Text, type Texture } from 'pixi.js';
 import type { AutoSpinCount, SpinControls } from '../spin-controller';
 import { Button, uiText } from '../ui/controls';
 import { createWinCounter, creditsFormat } from '../ui/win-counter';
 import { AutoSpinMenu } from './auto-spin-menu';
 import { SpinButton } from './spin-button';
 
-const width = 744;
-const height = 76;
+const controlsWidth = 744;
 const betX = 340;
 const freeSpinsBetX = 286;
 
@@ -22,6 +21,7 @@ function hudField(label: string, value: Text, x: number): Container {
 }
 
 export class SlotHud extends Container {
+  private readonly panel: NineSliceSprite;
   private readonly paytable = new Button('Paytable', 'Paytable', 108, {
     fontSize: 20,
   });
@@ -39,15 +39,14 @@ export class SlotHud extends Container {
   private readonly spin = new SpinButton();
   private readonly autoSpinMenu = new AutoSpinMenu();
 
-  constructor() {
+  constructor(panelTexture: Texture) {
     super();
     this.once('destroyed', () => {
       this.winCounter?.kill();
     });
 
-    const background = new Graphics()
-      .roundRect(0, 0, width, height, 12)
-      .fill(0x20283a);
+    this.panel = new NineSliceSprite(panelTexture);
+    this.panel.eventMode = 'none';
     this.totalWinField.visible = false;
 
     this.paytable.position.set(12, 8);
@@ -60,7 +59,7 @@ export class SlotHud extends Container {
     );
 
     this.addChild(
-      background,
+      this.panel,
       this.paytable,
       this.balanceField,
       this.betField,
@@ -70,6 +69,17 @@ export class SlotHud extends Container {
       hudField('Win', this.win, 500),
       this.spin,
       this.autoSpinMenu,
+    );
+  }
+
+  fit(width: number, height: number, sceneScale: number): void {
+    const scale = Math.min(sceneScale, width / this.panel.texture.width);
+    this.scale.set(scale);
+    this.panel.width = width / scale;
+    this.panel.x = (controlsWidth - this.panel.width) / 2;
+    this.position.set(
+      (width - controlsWidth * scale) / 2,
+      height - this.panel.height * scale,
     );
   }
 

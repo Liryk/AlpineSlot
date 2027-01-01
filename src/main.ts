@@ -1,4 +1,11 @@
-import { Application, Assets, Container, Sprite, type Texture } from 'pixi.js';
+import {
+  Application,
+  Assets,
+  Container,
+  Sprite,
+  type Spritesheet,
+  type Texture,
+} from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
 import type { SpinApi } from './game/api/spin-api';
@@ -28,7 +35,6 @@ import { ReelGrid } from './slot/reels/reel-grid';
 const initialBalance = 1_000;
 const slotWidth = 792;
 const reelAreaHeight = 492;
-const bottomPadding = 24;
 const host = document.querySelector<HTMLElement>('#app');
 
 async function start(): Promise<void> {
@@ -47,22 +53,31 @@ async function start(): Promise<void> {
   const planBuilder = new SpinPlanBuilder();
   const assets = `${import.meta.env.BASE_URL}assets`;
   const popupAssets = `${assets}/popups`;
-  const [symbols, paytable, bigWin, megaWin, freeSpinsBanner, alpineTexture] =
-    await Promise.all([
-      SymbolTextures.load(),
-      Assets.load<Texture>(`${popupAssets}/paytable.png`),
-      Assets.load<Texture>(`${popupAssets}/big-win.png`),
-      Assets.load<Texture>(`${popupAssets}/mega-win.png`),
-      Assets.load<Texture>(`${popupAssets}/free-spins.png`),
-      Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
-    ]);
+  const [
+    symbols,
+    paytable,
+    bigWin,
+    megaWin,
+    freeSpinsBanner,
+    alpineTexture,
+    hudSheet,
+  ] = await Promise.all([
+    SymbolTextures.load(),
+    Assets.load<Texture>(`${popupAssets}/paytable.png`),
+    Assets.load<Texture>(`${popupAssets}/big-win.png`),
+    Assets.load<Texture>(`${popupAssets}/mega-win.png`),
+    Assets.load<Texture>(`${popupAssets}/free-spins.png`),
+    Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
+    Assets.load<Spritesheet>(`${assets}/hud/alpine-panel.json`),
+  ]);
   const backdrop = new Sprite(alpineTexture);
   backdrop.anchor.set(0.5, 0);
   backdrop.eventMode = 'none';
 
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
-  const hud = new SlotHud();
+  const panelTexture = hudSheet.textures['alpine-panel'];
+  const hud = new SlotHud(panelTexture);
   const scene = new Container();
   const viewStack = new ViewStack(scene, (paused) => {
     grid.setWinHighlightPaused(paused);
@@ -87,25 +102,29 @@ async function start(): Promise<void> {
   grid.fit(slotWidth, reelAreaHeight);
   const reelFrame = createReelFrame(grid.width, grid.height);
   reelFrame.position.copyFrom(grid.position);
-  hud.position.set((slotWidth - hud.width) / 2, reelAreaHeight);
-  scene.addChild(reelFrame, grid, hud);
+  const reels = new Container();
+  reels.addChild(reelFrame, grid);
+  scene.addChild(reels, hud);
   app.stage.addChild(backdrop, scene, viewStack);
   app.stage.eventMode = 'static';
   app.stage.hitArea = app.screen;
   app.stage.on('pointertap', () => hud.closeAutoSpinMenu());
 
-  const slotHeight = reelAreaHeight + hud.height + bottomPadding;
+  const slotHeight = reelAreaHeight + panelTexture.height;
   const fitScene = (width: number, height: number): void => {
+    if (width <= 0 || height <= 0) return;
+
     backdrop.scale.set(
       Math.max(width / alpineTexture.width, height / alpineTexture.height),
     );
     backdrop.x = width / 2;
 
     const scale = Math.min(width / slotWidth, height / slotHeight);
-    scene.scale.set(scale);
-    scene.position.set(
+    hud.fit(width, height, scale);
+    reels.scale.set(scale);
+    reels.position.set(
       (width - slotWidth * scale) / 2,
-      (height - slotHeight * scale) / 2,
+      (hud.y - reelAreaHeight * scale) / 2,
     );
     viewStack.resize(width, height, scale);
   };
