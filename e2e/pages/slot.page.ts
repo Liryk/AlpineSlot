@@ -3,6 +3,7 @@ import type {
   ControlId,
   E2EBridge,
   GameSnapshot,
+  PopupType,
 } from '../../src/dev/e2e-bridge';
 
 declare global {
@@ -93,11 +94,34 @@ export class SlotPage {
     await this.press('spin');
   }
 
+  async waitForPopup(type: PopupType, timeout = 15_000) {
+    // Capture the active state in one read, even for banners that dismiss themselves.
+    const handle = await this.page.waitForFunction(
+      (expected) => {
+        const snapshot = window.__E2E__.getSnapshot();
+        const popup = snapshot.popup;
+        return popup?.type === expected && popup.state === 'Active'
+          ? snapshot
+          : null;
+      },
+      type,
+      { polling: 150, timeout },
+    );
+    try {
+      return await handle.jsonValue();
+    } finally {
+      await handle.dispose();
+    }
+  }
+
+  async confirmBanner(): Promise<void> {
+    await this.press('banner');
+    await expect.poll(async () => (await this.getSnapshot()).popup).toBeNull();
+  }
+
   async openPaytable(): Promise<void> {
     await this.press('paytable');
-    await expect
-      .poll(async () => (await this.getSnapshot()).popup)
-      .toEqual({ type: 'paytable', state: 'Active' });
+    await this.waitForPopup('paytable');
   }
 
   async closePaytable(): Promise<void> {

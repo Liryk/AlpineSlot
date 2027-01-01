@@ -183,7 +183,7 @@ async function start(): Promise<void> {
 
   if (import.meta.env.DEV && import.meta.env.MODE === 'e2e') {
     const { installE2EBridge } = await import('./dev/e2e-bridge');
-    installE2EBridge({ app, controller, viewStack });
+    installE2EBridge({ app, controller, viewStack, winBanners });
   }
 
   await controller.restore();
