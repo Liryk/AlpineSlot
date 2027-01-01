@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type ViewportSize } from '@playwright/test';
 import type {
   ControlId,
   E2EBridge,
@@ -37,6 +37,21 @@ export class SlotPage {
     await expect(this.page.getByRole('status')).toBeHidden();
   }
 
+  viewportSize(): ViewportSize {
+    const size = this.page.viewportSize();
+    if (!size) throw new Error('A fixed Playwright viewport is required');
+    return size;
+  }
+
+  async resizeTo(size: ViewportSize): Promise<void> {
+    await this.page.setViewportSize(size);
+    // Pixi resizes the canvas on the next animation frame.
+    const canvas = this.page.locator('#app canvas');
+    await expect
+      .poll(() => canvas.boundingBox())
+      .toEqual({ x: 0, y: 0, ...size });
+  }
+
   getSnapshot(): Promise<GameSnapshot> {
     return this.page.evaluate(() => window.__E2E__.getSnapshot());
   }
@@ -52,10 +67,15 @@ export class SlotPage {
     return (await this.getBounds(id)) !== null;
   }
 
-  async centerOf(id: ControlId) {
+  async boundsOf(id: ControlId) {
     const bounds = await this.getBounds(id);
     if (!bounds)
       throw new Error(`Control ${JSON.stringify(id)} is unavailable`);
+    return bounds;
+  }
+
+  async centerOf(id: ControlId) {
+    const bounds = await this.boundsOf(id);
     return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   }
 
