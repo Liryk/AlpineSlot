@@ -8,6 +8,7 @@ import {
 } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
+import { bindFullscreenButton } from './fullscreen-button';
 import type { SpinApi } from './game/api/spin-api';
 import { ErrorPopup } from './game/error-popup';
 import {
@@ -143,6 +144,7 @@ async function start(): Promise<void> {
   };
 
   app.renderer.on('resize', fitScene);
+  bindFullscreenButton(host, () => app.queueResize());
   fitScene(app.screen.width, app.screen.height);
   app.canvas.addEventListener('contextmenu', (event) => {
     if (event.pointerType === 'touch') event.preventDefault();
@@ -165,7 +167,8 @@ async function start(): Promise<void> {
       updateControls(controls) {
         hud.updateControls(controls);
         if (!controls.isRestoring && !app.canvas.isConnected) {
-          host.replaceChildren(app.canvas);
+          host.querySelector('.loading')?.remove();
+          host.prepend(app.canvas);
           app.render();
           app.start();
         }

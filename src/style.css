@@ -6,9 +6,53 @@ body {
 }
 
 #app {
+  position: relative;
   height: 100vh;
   height: 100dvh;
   overflow: hidden;
+}
+
+:root:fullscreen #app {
+  position: absolute;
+  inset: env(safe-area-inset-top, 0px) env(safe-area-inset-right, 0px)
+    env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  height: auto;
+}
+
+.fullscreen {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: white;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.fullscreen svg {
+  display: block;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 3px rgb(0 0 0 / 80%));
+}
+
+.fullscreen:hover,
+.fullscreen:focus-visible {
+  background: rgb(0 0 0 / 25%);
+}
+
+:root:fullscreen .expand,
+:root:not(:fullscreen) .shrink {
+  display: none;
 }
 
 .loading {
