@@ -4,10 +4,30 @@ import { texturePacker } from '@assetpack/core/texture-packer';
 /** @type {import('@assetpack/core').AssetPackConfig} */
 export default {
   entry: './assets-src',
-  output: './public/assets/atlases',
+  output: './public/assets',
   cache: false,
   strict: true,
-  assetSettings: [{ files: ['symbols', 'hud'], metaData: { tps: true } }],
+  assetSettings: [
+    {
+      files: ['atlases/symbols', 'atlases/hud'],
+      metaData: { tps: true },
+      settings: {
+        compress: {
+          png: { palette: false, adaptiveFiltering: true, compressionLevel: 9 },
+        },
+      },
+    },
+    {
+      files: ['popups/*.png'],
+      settings: {
+        compress: { png: 'skip', webp: { quality: 90, alphaQuality: 100 } },
+      },
+    },
+    {
+      files: ['popups/paytable.png'],
+      settings: { compress: { webp: { lossless: true, effort: 6 } } },
+    },
+  ],
   pipes: [
     texturePacker({
       resolutionOptions: { resolutions: { default: 1 } },
@@ -37,9 +57,6 @@ export default {
         return [asset];
       },
     },
-    compress({
-      png: { palette: false, adaptiveFiltering: true, compressionLevel: 9 },
-      webp: false,
-    }),
+    compress({ png: false, jpg: false, webp: false }),
   ],
 };

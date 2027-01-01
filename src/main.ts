@@ -68,10 +68,10 @@ async function start(): Promise<void> {
   ] = await Promise.all([
     Assets.load<Spritesheet>(`${atlases}/symbols.json`),
     Assets.load<Spritesheet>(`${atlases}/hud.json`),
-    Assets.load<Texture>(`${popupAssets}/paytable.png`),
-    Assets.load<Texture>(`${popupAssets}/big-win.png`),
-    Assets.load<Texture>(`${popupAssets}/mega-win.png`),
-    Assets.load<Texture>(`${popupAssets}/free-spins.png`),
+    Assets.load<Texture>(`${popupAssets}/paytable.webp`),
+    Assets.load<Texture>(`${popupAssets}/big-win.webp`),
+    Assets.load<Texture>(`${popupAssets}/mega-win.webp`),
+    Assets.load<Texture>(`${popupAssets}/free-spins.webp`),
     Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
   ]);
   const backdrop = new Sprite(alpineTexture);
