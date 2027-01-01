@@ -6,6 +6,7 @@ import {
 } from '../../src/infrastructure/browser-session-storage';
 import { SessionStorageError } from '../../src/game/api/session-storage';
 import { isClientSession } from '../../src/game/client-session';
+import { GameSession } from '../../src/infrastructure/game-session';
 import { MockSpinApi } from '../../src/infrastructure/mock/mock-spin-api';
 import { MockSpinSession } from '../../src/infrastructure/mock/mock-spin-session';
 
@@ -47,6 +48,45 @@ it('distinguishes denied access from a missing session', () => {
   );
 });
 
+it('switches both stores to memory if the second read is denied', () => {
+  const saved = { phase: 'Idle', bet: 50, lastResult: null } as const;
+  clientSessionStorage.save(saved);
+  vi.spyOn(mockSessionStorage, 'load').mockImplementationOnce(() => {
+    throw new SessionStorageError('read', 'Access denied');
+  });
+  vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+  const session = GameSession.open();
+  expect(session.client.load()).toBeNull();
+
+  session.client.save({ ...saved, bet: 200 });
+  session.mock.save({
+    balance: 1_000,
+    bonus: null,
+    nextBaseIndex: 0,
+    results: [],
+  });
+  expect(session.client.load()).toEqual({ ...saved, bet: 200 });
+  expect(session.mock.load()?.balance).toBe(1_000);
+  expect(clientSessionStorage.load()).toEqual(saved);
+  expect(mockSessionStorage.load()).toBeNull();
+});
+
+it('rejects inconsistent progress without overwriting either snapshot', () => {
+  const mock = saveHistory(7);
+  const lastResult = mock.results[6].result;
+  const client = { phase: 'Idle', bet: 100, lastResult } as const;
+  clientSessionStorage.save(client);
+  expect(GameSession.open().client.load()).toEqual(client);
+
+  const stale = { ...mock, balance: mock.balance + 100 };
+  mockSessionStorage.save(stale);
+  expect(() => GameSession.open()).toThrow(
+    expect.objectContaining({ kind: 'invalid-data' }),
+  );
+  expect(clientSessionStorage.load()).toEqual(client);
+  expect(mockSessionStorage.load()).toEqual(stale);
+});
+
 it('persists settlement before delivery and keeps the pending request separate', async () => {
   const request = { requestId: 'pending', bet: 100 };
   const pending = {
@@ -56,8 +96,8 @@ it('persists settlement before delivery and keeps the pending request separate',
     lastResult: null,
   } as const;
   clientSessionStorage.save(pending);
-  const first = new MockSpinApi(1_000, mockSessionStorage).spin(request);
-  const restored = new MockSpinApi(1_000, mockSessionStorage);
+  const first = new MockSpinApi(1_000, GameSession.open().mock).spin(request);
+  const restored = new MockSpinApi(1_000, GameSession.open().mock);
   expect(restored.balance).toBe(900);
   expect(clientSessionStorage.load()).toEqual(pending);
 
