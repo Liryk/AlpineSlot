@@ -58,7 +58,7 @@ async function start(): Promise<void> {
   const popupAssets = `${assets}/popups`;
   const hudAssets = `${assets}/hud`;
   const [
-    symbols,
+    symbolSheet,
     paytable,
     bigWin,
     megaWin,
@@ -67,7 +67,7 @@ async function start(): Promise<void> {
     hudSheet,
     hudControls,
   ] = await Promise.all([
-    SymbolTextures.load(),
+    Assets.load<Spritesheet>(`${assets}/atlases/symbols.json`),
     Assets.load<Texture>(`${popupAssets}/paytable.png`),
     Assets.load<Texture>(`${popupAssets}/big-win.png`),
     Assets.load<Texture>(`${popupAssets}/mega-win.png`),
@@ -80,6 +80,7 @@ async function start(): Promise<void> {
   backdrop.anchor.set(0.5, 0);
   backdrop.eventMode = 'none';
 
+  const symbols = new SymbolTextures(symbolSheet.textures);
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const panelTexture = hudSheet.textures['alpine-panel'];
