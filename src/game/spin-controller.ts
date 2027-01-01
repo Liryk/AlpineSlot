@@ -32,6 +32,7 @@ type SpinState =
   | { phase: 'Spinning'; request: SpinRequest }
   | { phase: 'Stopping' }
   | { phase: 'PresentResult'; round: Round }
+  | { phase: 'ShowingError' }
   | { phase: 'Failed'; round: Round };
 
 export interface SpinControls {
@@ -142,6 +143,7 @@ export class SpinController<TSymbol> {
         return this.autoSpinsRemaining > 0
           ? SpinButtonState.AutoSpin
           : SpinButtonState.Presenting;
+      case 'ShowingError':
       case 'Failed':
         return SpinButtonState.Retry;
     }
@@ -172,7 +174,7 @@ export class SpinController<TSymbol> {
         buttonState === SpinButtonState.Ready ||
         buttonState === SpinButtonState.AutoSpin ||
         buttonState === SpinButtonState.QuickStop ||
-        (buttonState === SpinButtonState.Retry && !this.view.showError),
+        this.state.phase === 'Failed',
     };
   }
 
@@ -212,6 +214,8 @@ export class SpinController<TSymbol> {
     }
 
     const retry = this.state.phase === 'Failed' ? this.state.round : undefined;
+    // A settled retry skips Spinning, so lock input before replaying the result.
+    if (retry?.result) this.transitionTo({ phase: 'Restoring' });
     await this.playSeries(retry);
   }
 
@@ -223,7 +227,8 @@ export class SpinController<TSymbol> {
         request: { requestId: crypto.randomUUID(), bet },
       };
       const restoring = !!resume && this.state.phase === 'Restoring';
-      await this.playRound(round, restoring);
+      const outcome = await this.playRound(round, restoring);
+      if (outcome === 'awaitingRetry') return;
       resume = undefined;
       if (paid && this.autoSpinsRemaining > 0) {
         this.autoSpinsRemaining--;
@@ -300,7 +305,10 @@ export class SpinController<TSymbol> {
     return result;
   }
 
-  private async playRound(round: Round, restoring: boolean): Promise<void> {
+  private async playRound(
+    round: Round,
+    restoring: boolean,
+  ): Promise<'completed' | 'awaitingRetry'> {
     for (;;) {
       try {
         const result = await this.resolveRound(round, restoring);
@@ -314,19 +322,28 @@ export class SpinController<TSymbol> {
           await this.view.presentResult(result, this.autoSpinsRemaining > 0);
         }
         this.completeRound(round, result);
-        return;
+        return 'completed';
       } catch (error) {
         this.autoSpinsRemaining = 0;
         if (!round.reelsStopped) this.view.cancelRolling();
         if (round.result) this.balance = round.result.balance;
-        this.transitionTo({ phase: 'Failed', round });
-        if (!this.view.showError) throw error;
+        if (!this.view.showError) {
+          this.transitionTo({ phase: 'Failed', round });
+          throw error;
+        }
+        this.transitionTo({ phase: 'ShowingError' });
         const failure = !round.result
           ? 'request'
           : round.reelsStopped
             ? 'presentation'
             : 'stop';
-        await this.view.showError(failure, error);
+        try {
+          await this.view.showError(failure, error);
+        } catch (popupError) {
+          console.warn('Spin error popup failed.', popupError);
+          this.transitionTo({ phase: 'Failed', round });
+          return 'awaitingRetry';
+        }
       }
     }
   }

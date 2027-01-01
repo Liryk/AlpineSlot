@@ -306,6 +306,54 @@ it('blocks input until Retry and preserves the request and Quick Stop', async ()
   expect(view.presentResult).toHaveBeenCalledTimes(1);
 });
 
+it('offers HUD Retry if the error popup cannot open during recovery', async () => {
+  const storage = new MemorySessionStorage<ClientSession>();
+  const request = { requestId: result.requestId, bet: result.bet };
+  storage.save({
+    phase: 'Pending',
+    request,
+    quickStopRequested: true,
+    lastResult: null,
+  });
+  const { controller, spin } = createRound(storage, () => {
+    throw new Error('Cannot open popup');
+  });
+  spin.mockRejectedValueOnce(new SpinConnectionError('Offline'));
+
+  await controller.restore();
+  expect(controller.controls).toMatchObject({
+    buttonState: SpinButtonState.Retry,
+    canPressSpin: true,
+    canIncreaseBet: false,
+    canOpenPaytable: false,
+  });
+  expect(spin).toHaveBeenCalledTimes(1);
+
+  await controller.spin();
+  expect(spin.mock.calls).toEqual([[request], [request]]);
+  expect(storage.load()).toMatchObject({ phase: 'Idle', lastResult: result });
+});
+
+it('retries a failed stop once from the HUD if the popup is destroyed', async () => {
+  const { controller, spin, view } = createRound(undefined, () =>
+    Promise.reject(new Error('Popup destroyed')),
+  );
+  view.stopSpin.mockRejectedValueOnce(new Error('Stop failed'));
+
+  await controller.spin(10);
+  expect(controller.controls).toMatchObject({
+    buttonState: SpinButtonState.Retry,
+    canPressSpin: true,
+    autoSpinsRemaining: 0,
+  });
+
+  await Promise.all([controller.spin(), controller.spin()]);
+  expect(spin).toHaveBeenCalledTimes(1);
+  expect(view.stopSpin).toHaveBeenCalledTimes(2);
+  expect(view.presentResult).toHaveBeenCalledTimes(1);
+  expect(controller.controls.buttonState).toBe(SpinButtonState.Ready);
+});
+
 it('retries only the presentation and cancels paid Auto Spin', async () => {
   const showError = vi.fn(() => Promise.resolve());
   const { controller, spin, view } = createRound(undefined, showError);
