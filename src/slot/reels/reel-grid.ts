@@ -1,4 +1,4 @@
-import { Container, type Texture } from 'pixi.js';
+import { Container, type DestroyOptions, type Texture } from 'pixi.js';
 import { Reel, symbolGap, symbolSize } from './reel';
 import type { SpinPlan } from './spin-plan';
 import { WinHighlight } from './win-highlight';
@@ -27,7 +27,12 @@ export class ReelGrid extends Container {
     });
 
     this.addChild(...this.reels);
-    this.once('destroyed', () => this.winHighlight.stop());
+  }
+
+  override destroy(options?: DestroyOptions): void {
+    if (this.destroyed) return;
+    this.winHighlight.destroy();
+    super.destroy(options === true ? true : { ...options, children: true });
   }
 
   startSpin(): void {
@@ -76,6 +81,7 @@ export class ReelGrid extends Container {
   }
 
   cancelRolling(): void {
+    if (this.destroyed) return;
     this.winHighlight.stop();
     for (const reel of this.reels) {
       reel.cancelRolling();

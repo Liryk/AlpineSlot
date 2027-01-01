@@ -51,6 +51,10 @@ export class Reel extends Container {
     viewport.mask = mask;
     this.addChild(viewport, mask, this.anticipation);
     this.positionSymbols();
+    this.once('destroyed', () => {
+      this.stopMotion();
+      this.motionBlur.destroy();
+    });
   }
 
   get visibleSymbols(): readonly Sprite[] {
@@ -154,11 +158,15 @@ export class Reel extends Container {
   }
 
   cancelRolling(textures: readonly Texture[] = this.settledTextures): void {
+    this.stopMotion();
+    this.setTextures(textures);
+  }
+
+  private stopMotion(): void {
     this.anticipation.reset();
     this.stopTimeline?.kill();
     gsap.ticker.remove(this.roll);
     this.strip.filters = null;
-    this.setTextures(textures);
   }
 
   private readonly roll = (_time: number, deltaMilliseconds: number): void => {

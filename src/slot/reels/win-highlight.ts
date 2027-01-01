@@ -166,6 +166,12 @@ export class WinHighlight {
     this.timeline?.paused(paused);
   }
 
+  destroy(): void {
+    this.stop();
+    for (const frame of this.frames) frame.destroy({ children: true });
+    this.frames.length = 0;
+  }
+
   stop(): void {
     this.timeline?.kill();
     this.timeline = null;
