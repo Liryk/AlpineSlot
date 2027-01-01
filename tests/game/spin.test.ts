@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import { MemorySessionStorage } from '../../src/infrastructure/memory-session-storage';
 import { MockSpinSession } from '../../src/infrastructure/mock/mock-spin-session';
 import { stopDurationSeconds } from '../../src/slot/reels/reel-timing';
 import type { SpinPlan } from '../../src/slot/reels/spin-plan';
@@ -143,7 +144,7 @@ function createScenarioRound(
 }
 
 it('waits for Summary after the extended bonus and returns to idle without a paid spin', async () => {
-  const storage = createStorage();
+  const storage = new MemorySessionStorage<ClientSession>();
   const { controller, spin, view } = createScenarioRound(storage);
   const resultView = createResultView();
   let closeSummary!: () => void;
@@ -267,23 +268,13 @@ it('sets the final symbols instantly after a failed stop without another request
   });
 });
 
-function createStorage() {
-  let saved: ClientSession | null = null;
-  return {
-    load: () => structuredClone(saved),
-    save: vi.fn((session: ClientSession) => {
-      saved = structuredClone(session);
-    }),
-  };
-}
-
 it('blocks input until Retry and preserves the request and Quick Stop', async () => {
   let retry!: () => void;
   const popup = new Promise<void>((resolve) => {
     retry = resolve;
   });
   const showError = vi.fn(() => popup);
-  const storage = createStorage();
+  const storage = new MemorySessionStorage<ClientSession>();
   const { controller, spin, view } = createRound(storage, showError);
   const error = new SpinConnectionError('Offline');
   spin.mockRejectedValueOnce(error);
@@ -333,15 +324,15 @@ it('retries only the presentation and cancels paid Auto Spin', async () => {
 });
 
 it('restores a pending paid spin by ID without continuing Auto Spin', async () => {
-  const storage = createStorage();
+  const storage = new MemorySessionStorage<ClientSession>();
   const first = createRound(storage);
   first.controller.changeBet(-1);
-  storage.save.mockClear();
+  const save = vi.spyOn(storage, 'save');
   const offline = new SpinConnectionError('Offline');
   first.spin.mockRejectedValueOnce(offline);
   const playing = first.controller.spin(10);
   const request = first.spin.mock.calls[0][0];
-  expect(storage.save).toHaveBeenCalledBefore(first.spin);
+  expect(save).toHaveBeenCalledBefore(first.spin);
   expect(storage.load()).toMatchObject({ phase: 'Pending', request });
   await expect(playing).rejects.toBe(offline);
 
@@ -359,7 +350,7 @@ it('restores a pending paid spin by ID without continuing Auto Spin', async () =
 });
 
 it('keeps the normal win pending until its first highlight finishes', async () => {
-  const storage = createStorage();
+  const storage = new MemorySessionStorage<ClientSession>();
   const game = createScenarioRound(storage);
   const effects = createResultView();
   const presentation = new ResultPresentation(effects);
@@ -395,7 +386,7 @@ it('keeps the normal win pending until its first highlight finishes', async () =
 });
 
 it('replays Mega Win before Retrigger and requests only the five remaining free spins', async () => {
-  const storage = createStorage();
+  const storage = new MemorySessionStorage<ClientSession>();
   const session = new MockSpinSession(1_000);
   const first = createScenarioRound(storage, session);
   first.controller.changeBet(-1);
