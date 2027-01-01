@@ -1,4 +1,4 @@
-import { Assets, type Texture } from 'pixi.js';
+import type { Texture } from 'pixi.js';
 
 const symbolIds = [
   'A',
@@ -17,21 +17,11 @@ const symbolIds = [
 export class SymbolTextures {
   readonly rollingTextures: readonly Texture[];
 
-  private constructor(private readonly byId: ReadonlyMap<string, Texture>) {
-    this.rollingTextures = [...byId.values()];
-  }
+  private readonly byId: ReadonlyMap<string, Texture>;
 
-  static async load(): Promise<SymbolTextures> {
-    const entries = await Promise.all(
-      symbolIds.map(async (id) => {
-        const texture = await Assets.load<Texture>(
-          `${import.meta.env.BASE_URL}assets/symbols/${id}.png`,
-        );
-        return [id, texture] as const;
-      }),
-    );
-
-    return new SymbolTextures(new Map(entries));
+  constructor(textures: Record<string, Texture>) {
+    this.byId = new Map(Object.entries(textures));
+    this.rollingTextures = this.resolve(symbolIds);
   }
 
   resolve(ids: readonly string[]): Texture[] {

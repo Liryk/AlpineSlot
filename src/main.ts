@@ -1,11 +1,4 @@
-import {
-  Application,
-  Assets,
-  Container,
-  Sprite,
-  type Spritesheet,
-  type Texture,
-} from 'pixi.js';
+import { Application, Container, Sprite, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
 import { bindFullscreenButton } from './fullscreen-button';
@@ -16,13 +9,13 @@ import {
   FreeSpinsRetriggerPopup,
   FreeSpinsSummaryPopup,
 } from './game/free-spins-popups';
+import { loadGameAssets } from './game/game-assets';
 import { SlotHud } from './game/hud/slot-hud';
 import { PaytablePopup } from './game/paytable-popup';
 import { createReelFrame } from './game/reel-frame';
 import { ResultPresentation } from './game/result-presentation';
 import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
-import { SymbolTextures } from './game/symbol-textures';
 import { WinPopup } from './game/win-popup';
 import {
   clientSessionStorage,
@@ -54,60 +47,38 @@ async function start(): Promise<void> {
   });
 
   const planBuilder = new SpinPlanBuilder();
-  const assets = `${import.meta.env.BASE_URL}assets`;
-  const popupAssets = `${assets}/popups`;
-  const hudAssets = `${assets}/hud`;
-  const [
+  const {
+    background,
     symbols,
-    paytable,
-    bigWin,
-    megaWin,
-    freeSpinsBanner,
-    alpineTexture,
-    hudSheet,
-    hudControls,
-  ] = await Promise.all([
-    SymbolTextures.load(),
-    Assets.load<Texture>(`${popupAssets}/paytable.png`),
-    Assets.load<Texture>(`${popupAssets}/big-win.png`),
-    Assets.load<Texture>(`${popupAssets}/mega-win.png`),
-    Assets.load<Texture>(`${popupAssets}/free-spins.png`),
-    Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
-    Assets.load<Spritesheet>(`${hudAssets}/alpine-panel.json`),
-    Assets.load<Spritesheet>(`${hudAssets}/alpine-controls.json`),
-  ]);
-  const backdrop = new Sprite(alpineTexture);
+    hud: hudTextures,
+    popups,
+  } = await loadGameAssets();
+  const backdrop = new Sprite(background);
   backdrop.anchor.set(0.5, 0);
   backdrop.eventMode = 'none';
 
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
-  const panelTexture = hudSheet.textures['alpine-panel'];
-  const hud = new SlotHud(panelTexture, {
-    infoButton: hudControls.textures['info-button'],
-    betButton: hudControls.textures['bet-button'],
-    betDisplay: hudControls.textures['bet-display'],
-    winDisplay: hudControls.textures['win-balance-display'],
-    spinButton: hudControls.textures['spin-button'],
-  });
+  const hud = new SlotHud(hudTextures);
   const scene = new Container();
   const viewStack = new ViewStack(scene, (paused) => {
     grid.setWinHighlightPaused(paused);
     hud.setWinCounterPaused(paused);
   });
-  const winBanners = { BIG_WIN: bigWin, MEGA_WIN: megaWin };
+  const winBanners = { BIG_WIN: popups.bigWin, MEGA_WIN: popups.megaWin };
   const presentation = new ResultPresentation({
     highlightLines: (lines) => grid.highlightLines(lines),
     highlightScatters: (cells) => grid.pulseSymbols(cells),
     showWin: (type, amount) =>
       viewStack.show(new WinPopup(winBanners[type], amount)),
     showFreeSpinsIntro: (awarded) =>
-      viewStack.show(new FreeSpinsIntroPopup(freeSpinsBanner, awarded)),
+      viewStack.show(new FreeSpinsIntroPopup(popups.freeSpins, awarded)),
     showFreeSpinsRetrigger: (awarded) =>
-      viewStack.show(new FreeSpinsRetriggerPopup(freeSpinsBanner, awarded)),
+      viewStack.show(new FreeSpinsRetriggerPopup(popups.freeSpins, awarded)),
     showFreeSpinsSummary: (totalWin) =>
-      viewStack.show(new FreeSpinsSummaryPopup(freeSpinsBanner, totalWin), () =>
-        controller.confirmSummary(),
+      viewStack.show(
+        new FreeSpinsSummaryPopup(popups.freeSpins, totalWin),
+        () => controller.confirmSummary(),
       ),
   });
 
@@ -122,12 +93,12 @@ async function start(): Promise<void> {
   app.stage.hitArea = app.screen;
   app.stage.on('pointertap', () => hud.closeAutoSpinMenu());
 
-  const slotHeight = reelAreaHeight + panelTexture.height;
+  const slotHeight = reelAreaHeight + hudTextures.panel.height;
   const fitScene = (width: number, height: number): void => {
     if (width <= 0 || height <= 0) return;
 
     backdrop.scale.set(
-      Math.max(width / alpineTexture.width, height / alpineTexture.height),
+      Math.max(width / background.width, height / background.height),
     );
     backdrop.x = width / 2;
 
@@ -203,7 +174,7 @@ async function start(): Promise<void> {
     (direction) => controller.changeBet(direction),
     () => {
       void viewStack
-        .show(new PaytablePopup(paytable))
+        .show(new PaytablePopup(popups.paytable))
         .catch((error: unknown) => {
           console.error('Failed to show paytable.', error);
         });
