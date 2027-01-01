@@ -1,40 +1,8 @@
 import { expect, test } from '../fixtures/game.fixture';
-import type { SlotPage } from '../pages/slot.page';
+import { playToBonus } from '../scenarios/base-game';
 
 // These scenarios play through the real reel, win and bonus animations.
 test.describe.configure({ timeout: 150_000 });
-
-async function playToBonus(game: SlotPage, bet: 50 | 100) {
-  if (bet === 50) await game.decreaseBet();
-  await game.expectBet(bet);
-
-  // Wins are expressed as multiples of the selected bet.
-  const paidWins = [0, 3, 5, 0, 25];
-  let balance = 1_000;
-  for (const [index, multiplier] of paidWins.entries()) {
-    await test.step(`Paid spin ${index + 1}`, async () => {
-      await game.spin();
-      if (index === 4) await game.waitForPopup('big-win');
-      const win = bet * multiplier;
-      balance += win - bet;
-      await game.expectSettlement({ balance, bet, win });
-    });
-  }
-
-  await test.step('Paid spin 6 awards five free spins', async () => {
-    await game.spin();
-    expect(await game.waitForPopup('free-spins-intro')).toMatchObject({
-      controls: {
-        balance: balance - bet + 3 * bet,
-        bet,
-        win: 3 * bet,
-        canPressSpin: false,
-      },
-      popup: { title: '5 free spins awarded. Continue' },
-    });
-    await game.confirmBanner();
-  });
-}
 
 test('plays all 16 spins with six bets and a single bonus payout', async ({
   game,

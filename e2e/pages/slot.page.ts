@@ -20,6 +20,15 @@ export class SlotPage {
 
   async open(): Promise<void> {
     await this.page.goto('/');
+    await this.waitForCanvas();
+  }
+
+  async reload(): Promise<void> {
+    await this.page.reload();
+    await this.waitForCanvas();
+  }
+
+  private async waitForCanvas(): Promise<void> {
     await expect(this.page.locator('#app canvas')).toBeVisible({
       timeout: 15_000,
     });
@@ -114,9 +123,29 @@ export class SlotPage {
     }
   }
 
+  async timeoutNextSpinAfterSettlement(): Promise<void> {
+    // Use the existing DEV menu to keep the reply pending after the debit.
+    const balance = await this.centerOf('balance');
+    for (let i = 0; i < 3; i++) await this.pressAt(balance);
+    await expect
+      .poll(() => this.isAvailable('timeoutAfterSettlement'))
+      .toBe(true);
+    await this.press('timeoutAfterSettlement');
+    await this.waitForPopupToClose();
+  }
+
+  async waitForPopupToClose(): Promise<void> {
+    await expect
+      .poll(async () => (await this.getSnapshot()).popup, {
+        intervals: [100],
+        timeout: 10_000,
+      })
+      .toBeNull();
+  }
+
   async confirmBanner(): Promise<void> {
     await this.press('banner');
-    await expect.poll(async () => (await this.getSnapshot()).popup).toBeNull();
+    await this.waitForPopupToClose();
   }
 
   async openPaytable(): Promise<void> {
@@ -126,6 +155,6 @@ export class SlotPage {
 
   async closePaytable(): Promise<void> {
     await this.press('closePaytable');
-    await expect.poll(async () => (await this.getSnapshot()).popup).toBeNull();
+    await this.waitForPopupToClose();
   }
 }

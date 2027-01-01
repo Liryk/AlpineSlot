@@ -12,6 +12,7 @@ import {
   FreeSpinsRetriggerPopup,
   FreeSpinsSummaryPopup,
 } from '../game/free-spins-popups';
+import { SlotHud } from '../game/hud/slot-hud';
 import { SpinButton } from '../game/hud/spin-button';
 import { PaytablePopup } from '../game/paytable-popup';
 import type { SpinController, SpinControls } from '../game/spin-controller';
@@ -24,9 +25,10 @@ const titles = {
   decreaseBet: 'Decrease bet',
   paytable: 'Paytable',
   closePaytable: 'Close paytable',
+  timeoutAfterSettlement: 'Timeout after settlement',
 };
 
-export type ControlId = 'spin' | 'banner' | keyof typeof titles;
+export type ControlId = 'spin' | 'banner' | 'balance' | keyof typeof titles;
 export type PopupType =
   | 'paytable'
   | 'big-win'
@@ -100,7 +102,16 @@ function findControl(node: Container, id: ControlId): Container | null {
     return node;
   }
 
-  if (id !== 'banner' && node instanceof Button && node.isInteractive()) {
+  if (id === 'balance' && node instanceof SlotHud) {
+    return node.balanceField.isInteractive() ? node.balanceField : null;
+  }
+
+  if (
+    id !== 'banner' &&
+    id !== 'balance' &&
+    node instanceof Button &&
+    node.isInteractive()
+  ) {
     const matches =
       id === 'spin'
         ? node instanceof SpinButton
