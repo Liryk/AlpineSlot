@@ -18,7 +18,8 @@ const maxHeightShare = 0.2;
 const betX = 106;
 const freeSpinsBetX = 60;
 
-interface HudTextures {
+export interface HudTextures {
+  panel: Texture;
   infoButton: Texture;
   betButton: Texture;
   betDisplay: Texture;
@@ -55,13 +56,13 @@ export class SlotHud extends Container {
   private readonly spin: SpinButton;
   private readonly autoSpinMenu = new AutoSpinMenu();
 
-  constructor(panelTexture: Texture, textures: HudTextures) {
+  constructor(textures: HudTextures) {
     super();
     this.once('destroyed', () => {
       this.winCounter?.kill();
     });
 
-    this.panel = new NineSliceSprite(panelTexture);
+    this.panel = new NineSliceSprite(textures.panel);
     this.panel.anchor.set(0.5, 0);
     this.panel.eventMode = 'none';
 
