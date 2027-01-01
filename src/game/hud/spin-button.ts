@@ -11,7 +11,7 @@ const labels = {
   [SpinButtonState.QuickStop]: 'Stop',
   [SpinButtonState.Stopping]: 'Stop',
   [SpinButtonState.Presenting]: spinLabel,
-  [SpinButtonState.Retry]: spinLabel,
+  [SpinButtonState.Retry]: 'Retry',
   [SpinButtonState.InsufficientBalance]: 'Low balance',
 };
 

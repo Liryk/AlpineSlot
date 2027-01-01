@@ -6,6 +6,20 @@ import { ViewStack } from '../../src/core/views/view-stack';
 import { ErrorPopup } from '../../src/game/error-popup';
 import { Button } from '../../src/game/ui/controls';
 
+it('restores HUD input when the active error popup is destroyed', async () => {
+  const scene = new Container();
+  const stack = new ViewStack(scene);
+  const popup = new ErrorPopup('stop');
+  const done = stack.show(popup);
+  await vi.waitFor(() => expect(popup.state).toBe('Active'));
+
+  popup.destroy({ children: true });
+  await expect(done).rejects.toThrow('Popup destroyed before completion');
+  expect(stack.isEmpty).toBe(true);
+  expect(scene.interactiveChildren).toBe(true);
+  expect(scene.accessibleChildren).toBe(true);
+});
+
 it('accepts a double tap on Retry once and confirms before the close animation', async () => {
   const scene = new Container();
   const stack = new ViewStack(scene);
