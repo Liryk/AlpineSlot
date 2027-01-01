@@ -7,7 +7,7 @@ export default {
   output: './public/assets/atlases',
   cache: false,
   strict: true,
-  assetSettings: [{ files: ['symbols'], metaData: { tps: true } }],
+  assetSettings: [{ files: ['symbols', 'hud'], metaData: { tps: true } }],
   pipes: [
     texturePacker({
       resolutionOptions: { resolutions: { default: 1 } },
@@ -19,6 +19,24 @@ export default {
         padding: 2,
       },
     }),
+    {
+      name: 'hud-panel-metadata',
+      defaultOptions: {},
+      test: (asset) => asset.filename === 'hud.json',
+      async transform(asset) {
+        const sheet = JSON.parse(asset.buffer.toString());
+        // The panel uses its intrinsic size. Controls have explicit layout sizes.
+        sheet.meta.scale = 2.5;
+        sheet.frames.panel.borders = {
+          left: 56,
+          right: 56,
+          top: 30,
+          bottom: 30,
+        };
+        asset.buffer = Buffer.from(JSON.stringify(sheet, null, 2));
+        return [asset];
+      },
+    },
     compress({
       png: { palette: false, adaptiveFiltering: true, compressionLevel: 9 },
       webp: false,

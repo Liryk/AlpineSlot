@@ -56,25 +56,23 @@ async function start(): Promise<void> {
   const planBuilder = new SpinPlanBuilder();
   const assets = `${import.meta.env.BASE_URL}assets`;
   const popupAssets = `${assets}/popups`;
-  const hudAssets = `${assets}/hud`;
+  const atlases = `${assets}/atlases`;
   const [
     symbolSheet,
+    hudSheet,
     paytable,
     bigWin,
     megaWin,
     freeSpinsBanner,
     alpineTexture,
-    hudSheet,
-    hudControls,
   ] = await Promise.all([
-    Assets.load<Spritesheet>(`${assets}/atlases/symbols.json`),
+    Assets.load<Spritesheet>(`${atlases}/symbols.json`),
+    Assets.load<Spritesheet>(`${atlases}/hud.json`),
     Assets.load<Texture>(`${popupAssets}/paytable.png`),
     Assets.load<Texture>(`${popupAssets}/big-win.png`),
     Assets.load<Texture>(`${popupAssets}/mega-win.png`),
     Assets.load<Texture>(`${popupAssets}/free-spins.png`),
     Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
-    Assets.load<Spritesheet>(`${hudAssets}/alpine-panel.json`),
-    Assets.load<Spritesheet>(`${hudAssets}/alpine-controls.json`),
   ]);
   const backdrop = new Sprite(alpineTexture);
   backdrop.anchor.set(0.5, 0);
@@ -83,13 +81,13 @@ async function start(): Promise<void> {
   const symbols = new SymbolTextures(symbolSheet.textures);
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
-  const panelTexture = hudSheet.textures['alpine-panel'];
+  const panelTexture = hudSheet.textures.panel;
   const hud = new SlotHud(panelTexture, {
-    infoButton: hudControls.textures['info-button'],
-    betButton: hudControls.textures['bet-button'],
-    betDisplay: hudControls.textures['bet-display'],
-    winDisplay: hudControls.textures['win-balance-display'],
-    spinButton: hudControls.textures['spin-button'],
+    infoButton: hudSheet.textures['button-info'],
+    betButton: hudSheet.textures['button-bet'],
+    betDisplay: hudSheet.textures['display-bet'],
+    winDisplay: hudSheet.textures['display-win-balance'],
+    spinButton: hudSheet.textures['button-spin'],
   });
   const scene = new Container();
   const viewStack = new ViewStack(scene, (paused) => {
