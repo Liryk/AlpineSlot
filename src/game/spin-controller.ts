@@ -35,6 +35,7 @@ type SpinState =
   | { phase: 'Failed'; round: Round };
 
 export interface SpinControls {
+  readonly isRestoring: boolean;
   readonly mode: GameMode;
   readonly freeSpins: SpinResult['freeSpins'];
   readonly autoSpinsRemaining: number;
@@ -156,6 +157,7 @@ export class SpinController<TSymbol> {
     const buttonState = this.getButtonState(bet);
 
     return {
+      isRestoring: this.state.phase === 'Restoring',
       mode: this.mode,
       freeSpins: this.freeSpins,
       autoSpinsRemaining: this.autoSpinsRemaining,
