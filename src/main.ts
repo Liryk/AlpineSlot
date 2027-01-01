@@ -1,6 +1,7 @@
 import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
+import type { SpinApi } from './game/api/spin-api';
 import { ErrorPopup } from './game/error-popup';
 import {
   FreeSpinsIntroPopup,
@@ -102,8 +103,16 @@ async function start(): Promise<void> {
   });
   host.append(app.canvas);
 
+  let transport: SpinApi = mockApi;
+  if (import.meta.env.DEV) {
+    const { withSpinFaults } = await import('./dev/spin-faults');
+    transport = withSpinFaults(mockApi, hud.balanceField, viewStack, () =>
+      controller.controls.canOpenPaytable,
+    );
+  }
+
   const controller = new SpinController<Texture>(
-    new RetrySpinApi(mockApi),
+    new RetrySpinApi(transport),
     {
       updateControls: (controls) => hud.updateControls(controls),
       startSpin: () => grid.startSpin(),

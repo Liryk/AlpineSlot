@@ -26,6 +26,7 @@ export class SlotHud extends Container {
     fontSize: 20,
   });
   private readonly balance = uiText('', 24, 0xffffff, true);
+  readonly balanceField = hudField('Balance', this.balance, 182);
   private readonly bet = uiText('', 24, 0xffffff, true);
   private readonly betField = hudField('Bet', this.bet, betX);
   private readonly totalWin = uiText('', 24, 0xffe2a6, true);
@@ -61,7 +62,7 @@ export class SlotHud extends Container {
     this.addChild(
       background,
       this.paytable,
-      hudField('Balance', this.balance, 182),
+      this.balanceField,
       this.betField,
       this.decreaseBet,
       this.increaseBet,
