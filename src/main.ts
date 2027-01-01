@@ -1,6 +1,7 @@
 import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
+import { ErrorPopup } from './game/error-popup';
 import {
   FreeSpinsIntroPopup,
   FreeSpinsRetriggerPopup,
@@ -108,11 +109,15 @@ async function start(): Promise<void> {
           symbols: symbols.resolve(stop.symbols),
         }));
       },
-      stopSpin: (plan) => grid.stopSpin(plan),
+      stopSpin: (plan, mode) => grid.stopSpin(plan, mode),
       accelerateStop: () => grid.accelerateStop(),
       cancelRolling: () => grid.cancelRolling(),
       presentResult: (result, autoSpin) =>
         presentation.present(result, autoSpin),
+      showError(failure, error) {
+        console.error('Spin failed.', error);
+        return viewStack.show(new ErrorPopup(failure));
+      },
     },
     mockApi.balance,
   );

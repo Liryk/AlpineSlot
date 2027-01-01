@@ -5,6 +5,7 @@ import { betLevels, initialBet } from './bet';
 
 export const autoSpinCounts = [10, 25, 50, 100] as const;
 export type AutoSpinCount = (typeof autoSpinCounts)[number];
+export type SpinFailure = 'request' | 'stop' | 'presentation';
 
 export enum SpinButtonState {
   Ready = 'ready',
@@ -42,10 +43,14 @@ interface SpinView<TSymbol> {
   updateControls(controls: SpinControls): void;
   startSpin(): void;
   prepareStop(result: SpinResult): SpinPlan<TSymbol>;
-  stopSpin(plan: SpinPlan<TSymbol>): Promise<void>;
+  stopSpin(
+    plan: SpinPlan<TSymbol>,
+    mode: 'animated' | 'instant',
+  ): Promise<void>;
   accelerateStop(): void;
   cancelRolling(): void;
   presentResult(result: SpinResult, autoSpin: boolean): Promise<void>;
+  showError?(failure: SpinFailure, error: unknown): Promise<void>;
 }
 
 export class SpinController<TSymbol> {
@@ -117,7 +122,7 @@ export class SpinController<TSymbol> {
         buttonState === SpinButtonState.Ready ||
         buttonState === SpinButtonState.AutoSpin ||
         buttonState === SpinButtonState.QuickStop ||
-        buttonState === SpinButtonState.Retry,
+        (buttonState === SpinButtonState.Retry && !this.view.showError),
     };
   }
 
@@ -175,39 +180,47 @@ export class SpinController<TSymbol> {
         ? this.state.requestId
         : (result?.requestId ?? crypto.randomUUID());
 
-    try {
-      if (!result || !retry?.reelsStopped) {
-        this.win = 0;
-        this.transitionTo({ phase: 'Spinning' });
-        this.view.startSpin();
-        result ??= await this.api.spin({ requestId, bet });
-        await this.stopReels(result);
-      }
+    let reelsStopped = retry?.reelsStopped ?? false;
+    for (;;) {
+      try {
+        if (!result) {
+          this.win = 0;
+          this.transitionTo({ phase: 'Spinning' });
+          this.view.startSpin();
+          result = await this.api.spin({ requestId, bet });
+          await this.stopReels(result);
+        } else if (!reelsStopped) {
+          await this.view.stopSpin(this.view.prepareStop(result), 'instant');
+        }
+        reelsStopped = true;
 
-      this.balance = result.balance;
-      this.win = result.win;
-      if (result.mode === GameMode.FreeSpins) {
-        this.freeSpins = result.freeSpins;
-      }
-      this.transitionTo({ phase: 'PresentResult' });
-      await this.view.presentResult(result, this.autoSpinsRemaining > 0);
-    } catch (error) {
-      this.autoSpinsRemaining = 0;
-      const reelsStopped = this.state.phase === 'PresentResult';
-      if (!reelsStopped) {
-        this.view.cancelRolling();
-      }
-      if (result) {
         this.balance = result.balance;
-        this.transitionTo({
-          phase: 'PresentationFailed',
-          result,
-          reelsStopped,
-        });
-      } else {
-        this.transitionTo({ phase: 'RequestFailed', requestId });
+        this.win = result.win;
+        if (result.mode === GameMode.FreeSpins) {
+          this.freeSpins = result.freeSpins;
+        }
+        this.transitionTo({ phase: 'PresentResult' });
+        await this.view.presentResult(result, this.autoSpinsRemaining > 0);
+        break;
+      } catch (error) {
+        this.autoSpinsRemaining = 0;
+        if (!reelsStopped) this.view.cancelRolling();
+        let failure: SpinFailure;
+        if (result) {
+          this.balance = result.balance;
+          this.transitionTo({
+            phase: 'PresentationFailed',
+            result,
+            reelsStopped,
+          });
+          failure = reelsStopped ? 'presentation' : 'stop';
+        } else {
+          this.transitionTo({ phase: 'RequestFailed', requestId });
+          failure = 'request';
+        }
+        if (!this.view.showError) throw error;
+        await this.view.showError(failure, error);
       }
-      throw error;
     }
 
     this.quickStopRequested = false;
@@ -223,7 +236,7 @@ export class SpinController<TSymbol> {
     const plan = this.view.prepareStop(result);
     const queuedQuickStop = this.quickStopRequested;
     this.transitionTo({ phase: 'Stopping' });
-    const stopped = this.view.stopSpin(plan);
+    const stopped = this.view.stopSpin(plan, 'animated');
     if (queuedQuickStop) {
       this.view.accelerateStop();
     }

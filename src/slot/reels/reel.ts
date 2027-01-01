@@ -153,12 +153,12 @@ export class Reel extends Container {
     timeline.timeScale(quickStopTimeScale);
   }
 
-  cancelRolling(): void {
+  cancelRolling(textures: readonly Texture[] = this.settledTextures): void {
     this.anticipation.reset();
     this.stopTimeline?.kill();
     gsap.ticker.remove(this.roll);
     this.strip.filters = null;
-    this.setTextures(this.settledTextures);
+    this.setTextures(textures);
   }
 
   private readonly roll = (_time: number, deltaMilliseconds: number): void => {
