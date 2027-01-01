@@ -1,4 +1,7 @@
-import type { SessionStorage } from '../game/api/session-storage';
+import {
+  SessionStorageError,
+  type SessionStorage,
+} from '../game/api/session-storage';
 import { isClientSession } from '../game/client-session';
 import { isMockSessionSnapshot } from './mock/mock-session-snapshot';
 
@@ -9,18 +12,43 @@ export class BrowserSessionStorage<T> implements SessionStorage<T> {
   ) {}
 
   load(): T | null {
-    const raw = sessionStorage.getItem(this.key);
+    let raw: string | null;
+    try {
+      raw = sessionStorage.getItem(this.key);
+    } catch (cause) {
+      throw new SessionStorageError('read', `Could not read ${this.key}.`, {
+        cause,
+      });
+    }
     if (raw === null) return null;
 
-    const value: unknown = JSON.parse(raw);
+    let value: unknown;
+    try {
+      value = JSON.parse(raw);
+    } catch (cause) {
+      throw new SessionStorageError(
+        'invalid-data',
+        `Invalid JSON for ${this.key}.`,
+        { cause },
+      );
+    }
     if (!this.isSession(value)) {
-      throw new Error(`Invalid session data for ${this.key}.`);
+      throw new SessionStorageError(
+        'invalid-data',
+        `Invalid session data for ${this.key}.`,
+      );
     }
     return value;
   }
 
   save(session: T): void {
-    sessionStorage.setItem(this.key, JSON.stringify(session));
+    try {
+      sessionStorage.setItem(this.key, JSON.stringify(session));
+    } catch (cause) {
+      throw new SessionStorageError('write', `Could not save ${this.key}.`, {
+        cause,
+      });
+    }
   }
 }
 

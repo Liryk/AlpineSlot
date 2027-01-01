@@ -4,6 +4,7 @@ import {
   clientSessionStorage,
   mockSessionStorage,
 } from '../../src/infrastructure/browser-session-storage';
+import { SessionStorageError } from '../../src/game/api/session-storage';
 import { isClientSession } from '../../src/game/client-session';
 import { MockSpinApi } from '../../src/infrastructure/mock/mock-spin-api';
 import { MockSpinSession } from '../../src/infrastructure/mock/mock-spin-session';
@@ -29,10 +30,22 @@ it.each(['{', '{"phase":"Idle","bet":42,"lastResult":null}'])(
     const storage = new BrowserSessionStorage('client', isClientSession);
     expect(storage.load()).toBeNull();
     sessionStorage.setItem('client', raw);
-    expect(() => storage.load()).toThrow();
+    expect(() => storage.load()).toThrow(
+      expect.objectContaining({ kind: 'invalid-data' }),
+    );
     expect(sessionStorage.getItem('client')).toBe(raw);
   },
 );
+
+it('distinguishes denied access from a missing session', () => {
+  const cause = new DOMException('Access denied', 'SecurityError');
+  vi.spyOn(sessionStorage, 'getItem').mockImplementationOnce(() => {
+    throw cause;
+  });
+  expect(() => clientSessionStorage.load()).toThrow(
+    expect.objectContaining({ kind: 'read', cause }),
+  );
+});
 
 it('persists settlement before delivery and keeps the pending request separate', async () => {
   const request = { requestId: 'pending', bet: 100 };
@@ -64,10 +77,13 @@ it('persists settlement before delivery and keeps the pending request separate',
 it('does not advance the session or cache a result if saving fails', async () => {
   const api = new MockSpinApi(1_000, mockSessionStorage);
   const request = { requestId: 'unsaved', bet: 100 };
-  vi.spyOn(mockSessionStorage, 'save').mockImplementationOnce(() => {
-    throw new Error('Storage full');
+  const cause = new DOMException('Storage full', 'QuotaExceededError');
+  vi.spyOn(sessionStorage, 'setItem').mockImplementationOnce(() => {
+    throw cause;
   });
-  await expect(api.spin(request)).rejects.toThrow('Storage full');
+  const pending = api.spin(request);
+  await expect(pending).rejects.toBeInstanceOf(SessionStorageError);
+  await expect(pending).rejects.toMatchObject({ kind: 'write', cause });
   expect(api.balance).toBe(1_000);
   expect(mockSessionStorage.load()).toBeNull();
 
