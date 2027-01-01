@@ -56,20 +56,21 @@ export function isCount(value: unknown): value is number {
 }
 
 export function isSpinResult(value: unknown): value is SpinResult {
+  if (!isRecord(value)) return false;
+
+  const { requestId, bet, balance, mode, freeSpins: bonus } = value;
   if (
-    !isRecord(value) ||
-    typeof value.requestId !== 'string' ||
-    !value.requestId ||
-    !isCount(value.bet) ||
-    value.bet === 0 ||
-    !isCount(value.balance) ||
+    typeof requestId !== 'string' ||
+    !requestId ||
+    !isCount(bet) ||
+    bet === 0 ||
+    !isCount(balance) ||
     !isOutcome(value)
   ) {
     return false;
   }
 
-  const bonus = value.freeSpins;
-  if (bonus === null) return value.mode === GameMode.Base;
+  if (bonus === null) return mode === GameMode.Base;
   if (
     !isRecord(bonus) ||
     !isCount(bonus.remaining) ||
@@ -81,10 +82,10 @@ export function isSpinResult(value: unknown): value is SpinResult {
     return false;
   }
 
-  if (value.mode === GameMode.Base) {
+  if (mode === GameMode.Base) {
     return bonus.event === 'TRIGGER' && bonus.remaining > 0;
   }
-  if (value.mode !== GameMode.FreeSpins) return false;
+  if (mode !== GameMode.FreeSpins) return false;
   if (bonus.remaining === 0) return bonus.event === 'FINISH';
   return bonus.event === 'CONTINUE' || bonus.event === 'RETRIGGER';
 }
