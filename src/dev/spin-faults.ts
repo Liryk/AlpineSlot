@@ -48,7 +48,7 @@ export function withSpinFaults(
   let lastTap = 0;
 
   balance.eventMode = 'static';
-  balance.hitArea = new Rectangle(-60, 8, 120, 60);
+  balance.hitArea = new Rectangle(-108, -10, 216, 20);
   balance.on('pointertap', (event) => {
     if (event.button !== 0 || !isIdle() || !stack.isEmpty) return;
     const now = performance.now();

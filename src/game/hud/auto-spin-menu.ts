@@ -51,7 +51,6 @@ export class AutoSpinMenu extends Container {
       option.accessibleTitle = `Start ${count} auto spins`;
 
       const label = uiText(String(count), 26, 0xffedb5, true);
-      label.resolution = 2;
       label.position.set(width / 2, rowHeight / 2);
       option.addChild(label);
       option.on('pointerenter', () => label.scale.set(1.12));

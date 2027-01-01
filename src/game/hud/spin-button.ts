@@ -1,5 +1,5 @@
 import { gsap } from 'gsap';
-import { Graphics } from 'pixi.js';
+import { Graphics, type Texture } from 'pixi.js';
 import { SpinButtonState, type SpinControls } from '../spin-controller';
 import { Button, uiText } from '../ui/controls';
 
@@ -16,20 +16,18 @@ const labels = {
 };
 
 export class SpinButton extends Button {
-  private readonly subtitle = uiText('', 13, 0x413524, true);
+  private readonly subtitle = uiText('', 11, 0x332117, true);
   private readonly progress = new Graphics()
-    .roundRect(0, 0, 136, 3, 1.5)
-    .fill(0xa26215);
+    .roundRect(0, 0, 124, 3, 1.5)
+    .fill(0x56301c);
   private state = SpinButtonState.Ready;
   private pressedPointer?: number;
   private hold?: gsap.core.Tween;
 
-  constructor() {
-    super(spinLabel, spinLabel, 168, { accent: true });
-    this.caption.resolution = 2;
-    this.subtitle.position.set(this.caption.x, 44);
-    this.subtitle.resolution = 2;
-    this.progress.position.set(16, 54);
+  constructor(texture: Texture) {
+    super(spinLabel, spinLabel, 168, { accent: true, fontSize: 22, texture });
+    this.subtitle.position.set(this.caption.x, 42);
+    this.progress.position.set(22, 50);
     this.progress.scale.x = 0;
     this.addChild(this.subtitle, this.progress);
     this.once('destroyed', this.cancelPress);

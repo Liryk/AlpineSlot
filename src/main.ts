@@ -46,6 +46,8 @@ async function start(): Promise<void> {
   const app = new Application();
   await app.init({
     autoStart: false,
+    autoDensity: true,
+    resolution: Math.min(Math.max(window.devicePixelRatio, 1), 2),
     background: '#151923',
     resizeTo: host,
   });
@@ -53,6 +55,7 @@ async function start(): Promise<void> {
   const planBuilder = new SpinPlanBuilder();
   const assets = `${import.meta.env.BASE_URL}assets`;
   const popupAssets = `${assets}/popups`;
+  const hudAssets = `${assets}/hud`;
   const [
     symbols,
     paytable,
@@ -61,6 +64,7 @@ async function start(): Promise<void> {
     freeSpinsBanner,
     alpineTexture,
     hudSheet,
+    hudControls,
   ] = await Promise.all([
     SymbolTextures.load(),
     Assets.load<Texture>(`${popupAssets}/paytable.png`),
@@ -68,7 +72,8 @@ async function start(): Promise<void> {
     Assets.load<Texture>(`${popupAssets}/mega-win.png`),
     Assets.load<Texture>(`${popupAssets}/free-spins.png`),
     Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
-    Assets.load<Spritesheet>(`${assets}/hud/alpine-panel.json`),
+    Assets.load<Spritesheet>(`${hudAssets}/alpine-panel.json`),
+    Assets.load<Spritesheet>(`${hudAssets}/alpine-controls.json`),
   ]);
   const backdrop = new Sprite(alpineTexture);
   backdrop.anchor.set(0.5, 0);
@@ -77,7 +82,13 @@ async function start(): Promise<void> {
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
   const panelTexture = hudSheet.textures['alpine-panel'];
-  const hud = new SlotHud(panelTexture);
+  const hud = new SlotHud(panelTexture, {
+    infoButton: hudControls.textures['info-button'],
+    betButton: hudControls.textures['bet-button'],
+    betDisplay: hudControls.textures['bet-display'],
+    winDisplay: hudControls.textures['win-balance-display'],
+    spinButton: hudControls.textures['spin-button'],
+  });
   const scene = new Container();
   const viewStack = new ViewStack(scene, (paused) => {
     grid.setWinHighlightPaused(paused);
@@ -138,8 +149,11 @@ async function start(): Promise<void> {
   let transport: SpinApi = mockApi;
   if (import.meta.env.DEV) {
     const { withSpinFaults } = await import('./dev/spin-faults');
-    transport = withSpinFaults(mockApi, hud.balanceField, viewStack, () =>
-      controller.controls.canOpenPaytable,
+    transport = withSpinFaults(
+      mockApi,
+      hud.balanceField,
+      viewStack,
+      () => controller.controls.canOpenPaytable,
     );
   }
 

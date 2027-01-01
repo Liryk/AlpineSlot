@@ -1,4 +1,11 @@
-import { Container, Graphics, Rectangle, Text } from 'pixi.js';
+import {
+  Container,
+  Graphics,
+  Rectangle,
+  Sprite,
+  Text,
+  type Texture,
+} from 'pixi.js';
 
 const buttonHeight = 60;
 
@@ -11,6 +18,8 @@ export function uiText(
   return new Text({
     text,
     anchor: 0.5,
+    resolution: 2,
+    roundPixels: true,
     style: {
       fontFamily: 'system-ui',
       fontSize: size,
@@ -23,6 +32,7 @@ export function uiText(
 interface ButtonOptions {
   accent?: boolean;
   fontSize?: number;
+  texture?: Texture;
 }
 
 export class Button extends Container {
@@ -32,13 +42,19 @@ export class Button extends Container {
     text: string,
     accessibleTitle: string,
     width: number,
-    { accent = false, fontSize = accent ? 22 : 28 }: ButtonOptions = {},
+    {
+      accent = false,
+      fontSize = accent ? 22 : 28,
+      texture,
+    }: ButtonOptions = {},
   ) {
     super();
 
-    const face = new Graphics()
-      .roundRect(0, 0, width, buttonHeight, 10)
-      .fill(accent ? 0xffe2a6 : 0x303d57);
+    const face = texture
+      ? new Sprite({ texture, width, height: buttonHeight })
+      : new Graphics()
+          .roundRect(0, 0, width, buttonHeight, 10)
+          .fill(accent ? 0xffe2a6 : 0x303d57);
 
     this.caption = uiText(text, fontSize, accent ? 0x212a3c : 0xffffff, true);
     this.caption.position.set(width / 2, buttonHeight / 2);
