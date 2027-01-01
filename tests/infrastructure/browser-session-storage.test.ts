@@ -6,6 +6,7 @@ import {
 } from '../../src/infrastructure/browser-session-storage';
 import { isClientSession } from '../../src/game/client-session';
 import { MockSpinApi } from '../../src/infrastructure/mock/mock-spin-api';
+import { MockSpinSession } from '../../src/infrastructure/mock/mock-spin-session';
 
 beforeEach(() => {
   const data = new Map<string, string>();
@@ -114,4 +115,77 @@ it('restores a retrigger and credits the final free spin only once across reload
   expect(await duplicate).toEqual(finish);
   expect(afterBonus.balance).toBe(8_350);
   expect(mockSessionStorage.load()?.results).toHaveLength(16);
+});
+
+function requestFor(n: number) {
+  return { requestId: `spin-${n}`, bet: 100 };
+}
+
+function saveHistory(count: number) {
+  const session = new MockSpinSession(1_000);
+  const results = Array.from({ length: count }, (_, index) => {
+    const request = requestFor(index + 1);
+    return { requestedBet: request.bet, result: session.settle(request) };
+  });
+  const snapshot = { ...session.state, results };
+  mockSessionStorage.save(snapshot);
+  return snapshot;
+}
+
+async function spin(api: MockSpinApi, n: number) {
+  const pending = api.spin(requestFor(n));
+  await vi.runAllTimersAsync();
+  return pending;
+}
+
+it('evicts the oldest of 32 results even after a cache hit', async () => {
+  const saved = saveHistory(32);
+  const api = new MockSpinApi(1_000, mockSessionStorage);
+
+  expect(await spin(api, 1)).toEqual(saved.results[0].result);
+  expect(api.balance).toBe(saved.balance);
+  const next = await spin(api, 33);
+  expect(mockSessionStorage.load()?.results).toEqual([
+    ...saved.results.slice(1),
+    { requestedBet: 100, result: next },
+  ]);
+
+  // An evicted ID is a new request, including in the live API.
+  expect(await spin(api, 1)).not.toEqual(saved.results[0].result);
+});
+
+it('trims legacy history on restore and preserves the current session', async () => {
+  const saved = saveHistory(40);
+  const api = new MockSpinApi(1_000, mockSessionStorage);
+  const trimmed = { ...saved, results: saved.results.slice(8) };
+  expect(mockSessionStorage.load()).toEqual(trimmed);
+
+  expect(await spin(api, 9)).toEqual(saved.results[8].result);
+  expect(api.balance).toBe(saved.balance);
+  expect(await spin(api, 8)).not.toEqual(saved.results[7].result);
+  expect(mockSessionStorage.load()?.results).toHaveLength(32);
+});
+
+it('keeps the oldest result available when saving a full cache fails', async () => {
+  const saved = saveHistory(32);
+  const api = new MockSpinApi(1_000, mockSessionStorage);
+  vi.spyOn(mockSessionStorage, 'save').mockImplementationOnce(() => {
+    throw new Error('Storage full');
+  });
+
+  await expect(api.spin(requestFor(33))).rejects.toThrow('Storage full');
+  expect(await spin(api, 1)).toEqual(saved.results[0].result);
+  expect(api.balance).toBe(saved.balance);
+  expect(mockSessionStorage.load()).toEqual(saved);
+});
+
+it('rejects duplicate IDs even outside the retained history', () => {
+  const saved = saveHistory(33);
+  mockSessionStorage.save({
+    ...saved,
+    results: [saved.results[1], ...saved.results],
+  });
+  expect(() => new MockSpinApi(1_000, mockSessionStorage)).toThrow(
+    'Duplicate request ID',
+  );
 });
