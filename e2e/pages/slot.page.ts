@@ -6,6 +6,7 @@ import type {
   PopupType,
   SpinFault,
 } from '../../src/dev/e2e-bridge';
+import type { AutoSpinCount } from '../../src/game/spin-controller';
 
 declare global {
   interface Window {
@@ -53,7 +54,8 @@ export class SlotPage {
 
   async centerOf(id: ControlId) {
     const bounds = await this.getBounds(id);
-    if (!bounds) throw new Error(`Control "${id}" is unavailable`);
+    if (!bounds)
+      throw new Error(`Control ${JSON.stringify(id)} is unavailable`);
     return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
   }
 
@@ -76,6 +78,59 @@ export class SlotPage {
 
   spin() {
     return this.press('spin');
+  }
+
+  async openAutoSpinMenu(): Promise<void> {
+    const { x, y } = await this.centerOf('spin');
+    const waitForMenu = () =>
+      expect
+        .poll(() => this.isAvailable({ autoSpin: 10 }), { intervals: [100] })
+        .toBe(true);
+
+    if (!this.hasTouch) {
+      await this.page.mouse.move(x, y);
+      await this.page.mouse.down();
+      try {
+        await waitForMenu();
+      } finally {
+        await this.page.mouse.up();
+      }
+      return;
+    }
+
+    // Playwright's touchscreen only supports taps. Chromium can hold a touch.
+    const session = await this.page.context().newCDPSession(this.page);
+    try {
+      await session.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x, y }],
+      });
+      try {
+        await waitForMenu();
+      } finally {
+        await session.send('Input.dispatchTouchEvent', {
+          type: 'touchEnd',
+          touchPoints: [],
+        });
+      }
+    } finally {
+      await session.detach();
+    }
+  }
+
+  async startAutoSpin(count: AutoSpinCount): Promise<void> {
+    await this.openAutoSpinMenu();
+    await this.press({ autoSpin: count });
+    await this.expectAutoSpinsRemaining(count);
+  }
+
+  async expectAutoSpinsRemaining(count: number): Promise<void> {
+    await expect
+      .poll(async () => (await this.getSnapshot()).controls, {
+        intervals: [100, 200],
+        timeout: 10_000,
+      })
+      .toMatchObject({ buttonState: 'auto-spin', autoSpinsRemaining: count });
   }
 
   async expectBet(bet: number): Promise<void> {

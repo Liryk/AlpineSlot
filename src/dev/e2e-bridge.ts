@@ -16,7 +16,11 @@ import {
 import { SlotHud } from '../game/hud/slot-hud';
 import { SpinButton } from '../game/hud/spin-button';
 import { PaytablePopup } from '../game/paytable-popup';
-import type { SpinController, SpinControls } from '../game/spin-controller';
+import type {
+  AutoSpinCount,
+  SpinController,
+  SpinControls,
+} from '../game/spin-controller';
 import { BannerPopup } from '../game/ui/banner-popup';
 import { Button } from '../game/ui/controls';
 import { WinPopup } from '../game/win-popup';
@@ -39,7 +43,12 @@ const titles = {
   retry: 'Spin interrupted. Retry to continue the same spin.',
 };
 
-export type ControlId = 'spin' | 'banner' | 'balance' | keyof typeof titles;
+export type ControlId =
+  | { autoSpin: AutoSpinCount }
+  | 'spin'
+  | 'banner'
+  | 'balance'
+  | keyof typeof titles;
 export type PopupType =
   | 'error'
   | 'paytable'
@@ -119,7 +128,14 @@ function findControl(node: Container, id: ControlId): Container | null {
     return node.balanceField.isInteractive() ? node.balanceField : null;
   }
 
-  if (
+  if (typeof id === 'object') {
+    if (
+      node.isInteractive() &&
+      node.accessibleTitle === `Start ${id.autoSpin} auto spins`
+    ) {
+      return node;
+    }
+  } else if (
     id !== 'banner' &&
     id !== 'balance' &&
     node instanceof Button &&
