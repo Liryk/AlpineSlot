@@ -1,0 +1,107 @@
+import { expect, type Page } from '@playwright/test';
+import type {
+  ControlId,
+  E2EBridge,
+  GameSnapshot,
+} from '../../src/dev/e2e-bridge';
+
+declare global {
+  interface Window {
+    readonly __E2E__: E2EBridge;
+  }
+}
+
+export class SlotPage {
+  constructor(
+    private readonly page: Page,
+    private readonly hasTouch: boolean,
+  ) {}
+
+  async open(): Promise<void> {
+    await this.page.goto('/');
+    await expect(this.page.locator('#app canvas')).toBeVisible({
+      timeout: 15_000,
+    });
+    await expect(this.page.getByRole('status')).toBeHidden();
+  }
+
+  getSnapshot(): Promise<GameSnapshot> {
+    return this.page.evaluate(() => window.__E2E__.getSnapshot());
+  }
+
+  private getBounds(id: ControlId) {
+    return this.page.evaluate(
+      (control) => window.__E2E__.getBounds(control),
+      id,
+    );
+  }
+
+  async isAvailable(id: ControlId): Promise<boolean> {
+    return (await this.getBounds(id)) !== null;
+  }
+
+  async centerOf(id: ControlId) {
+    const bounds = await this.getBounds(id);
+    if (!bounds) throw new Error(`Control "${id}" is unavailable`);
+    return { x: bounds.x + bounds.width / 2, y: bounds.y + bounds.height / 2 };
+  }
+
+  async pressAt({ x, y }: { x: number; y: number }): Promise<void> {
+    if (this.hasTouch) await this.page.touchscreen.tap(x, y);
+    else await this.page.mouse.click(x, y);
+  }
+
+  private async press(id: ControlId): Promise<void> {
+    await this.pressAt(await this.centerOf(id));
+  }
+
+  increaseBet() {
+    return this.press('increaseBet');
+  }
+
+  decreaseBet() {
+    return this.press('decreaseBet');
+  }
+
+  spin() {
+    return this.press('spin');
+  }
+
+  async expectBet(bet: number): Promise<void> {
+    await expect
+      .poll(async () => (await this.getSnapshot()).controls.bet)
+      .toBe(bet);
+  }
+
+  async expectSettlement(expected: {
+    balance: number;
+    win: number;
+    bet?: number;
+  }): Promise<void> {
+    await expect
+      .poll(() => this.getSnapshot(), { timeout: 10_000 })
+      .toMatchObject({
+        controls: { buttonState: 'ready', ...expected },
+        popup: null,
+      });
+  }
+
+  async quickStop(): Promise<void> {
+    await expect
+      .poll(async () => (await this.getSnapshot()).controls.buttonState)
+      .toBe('quick-stop');
+    await this.press('spin');
+  }
+
+  async openPaytable(): Promise<void> {
+    await this.press('paytable');
+    await expect
+      .poll(async () => (await this.getSnapshot()).popup)
+      .toEqual({ type: 'paytable', state: 'Active' });
+  }
+
+  async closePaytable(): Promise<void> {
+    await this.press('closePaytable');
+    await expect.poll(async () => (await this.getSnapshot()).popup).toBeNull();
+  }
+}

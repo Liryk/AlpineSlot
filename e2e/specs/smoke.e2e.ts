@@ -1,8 +1,18 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../fixtures/game.fixture';
 
-test('shows the game canvas after startup', async ({ page }) => {
-  await page.goto('/');
-
-  await expect(page.locator('#app canvas')).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('status')).toBeHidden();
+test('starts with the default stake and an interactive HUD', async ({
+  game,
+}) => {
+  expect(await game.getSnapshot()).toMatchObject({
+    controls: {
+      balance: 1000,
+      bet: 100,
+      win: 0,
+      mode: 'BASE',
+      buttonState: 'ready',
+    },
+    popup: null,
+  });
+  expect(await game.isAvailable('spin')).toBe(true);
+  expect(await game.isAvailable('paytable')).toBe(true);
 });
