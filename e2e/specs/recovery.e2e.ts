@@ -1,22 +1,6 @@
-import type { Page } from '@playwright/test';
-import { isClientSession } from '../../src/game/client-session';
-import { isMockSessionSnapshot } from '../../src/infrastructure/mock/mock-session-snapshot';
 import { expect, test } from '../fixtures/game.fixture';
+import { readSession } from '../fixtures/session';
 import { playToBigWin, playToBonus } from '../scenarios/base-game';
-
-// Inspect both sides of the saved transaction without seeding or editing storage.
-async function readSession(page: Page) {
-  const saved = await page.evaluate(() => ({
-    client: sessionStorage.getItem('slot-demo:v1:client'),
-    mock: sessionStorage.getItem('slot-demo:v1:mock'),
-  }));
-  const client: unknown = JSON.parse(saved.client ?? 'null');
-  const mock: unknown = JSON.parse(saved.mock ?? 'null');
-  if (!isClientSession(client) || !isMockSessionSnapshot(mock)) {
-    throw new Error('Missing or invalid saved spin session');
-  }
-  return { client, mock };
-}
 
 test('restores the balance and the new bet selected after a completed spin', async ({
   game,
@@ -38,7 +22,7 @@ test('resumes a pending paid spin by request ID without a second debit', async (
   game,
   page,
 }) => {
-  await game.timeoutNextSpinAfterSettlement();
+  await game.setNextSpinFault('timeoutAfterSettlement');
   await game.spin();
   const before = await readSession(page);
   const requestId = before.mock.results[0].result.requestId;

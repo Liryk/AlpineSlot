@@ -4,6 +4,7 @@ import type {
   E2EBridge,
   GameSnapshot,
   PopupType,
+  SpinFault,
 } from '../../src/dev/e2e-bridge';
 
 declare global {
@@ -123,14 +124,16 @@ export class SlotPage {
     }
   }
 
-  async timeoutNextSpinAfterSettlement(): Promise<void> {
-    // Use the existing DEV menu to keep the reply pending after the debit.
+  async setNextSpinFault(fault: SpinFault): Promise<void> {
     const balance = await this.centerOf('balance');
     for (let i = 0; i < 3; i++) await this.pressAt(balance);
-    await expect
-      .poll(() => this.isAvailable('timeoutAfterSettlement'))
-      .toBe(true);
-    await this.press('timeoutAfterSettlement');
+    await expect.poll(() => this.isAvailable(fault)).toBe(true);
+    await this.press(fault);
+    await this.waitForPopupToClose();
+  }
+
+  async retry(): Promise<void> {
+    await this.press('retry');
     await this.waitForPopupToClose();
   }
 

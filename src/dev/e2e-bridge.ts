@@ -7,6 +7,7 @@ import {
   type Texture,
 } from 'pixi.js';
 import type { ViewStack } from '../core/views/view-stack';
+import { ErrorPopup } from '../game/error-popup';
 import {
   FreeSpinsIntroPopup,
   FreeSpinsRetriggerPopup,
@@ -20,16 +21,27 @@ import { BannerPopup } from '../game/ui/banner-popup';
 import { Button } from '../game/ui/controls';
 import { WinPopup } from '../game/win-popup';
 
+const faultTitles = {
+  dropOneReply: 'Drop one reply',
+  dropAllReplies: 'Drop all three replies',
+  delayReply: 'Delay one reply by 5 s',
+  timeoutAfterSettlement: 'Timeout after settlement',
+};
+
+export type SpinFault = keyof typeof faultTitles;
+
 const titles = {
+  ...faultTitles,
   increaseBet: 'Increase bet',
   decreaseBet: 'Decrease bet',
   paytable: 'Paytable',
   closePaytable: 'Close paytable',
-  timeoutAfterSettlement: 'Timeout after settlement',
+  retry: 'Spin interrupted. Retry to continue the same spin.',
 };
 
 export type ControlId = 'spin' | 'banner' | 'balance' | keyof typeof titles;
 export type PopupType =
+  | 'error'
   | 'paytable'
   | 'big-win'
   | 'mega-win'
@@ -70,6 +82,7 @@ function popupType(
   popup: NonNullable<ViewStack['top']>,
   winBanners: BridgeContext['winBanners'],
 ): PopupType {
+  if (popup instanceof ErrorPopup) return 'error';
   if (popup instanceof PaytablePopup) return 'paytable';
   if (popup instanceof FreeSpinsIntroPopup) return 'free-spins-intro';
   if (popup instanceof FreeSpinsRetriggerPopup) return 'free-spins-retrigger';
