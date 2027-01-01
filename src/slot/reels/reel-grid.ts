@@ -44,7 +44,18 @@ export class ReelGrid extends Container {
     this.rollingOffset = (this.rollingOffset + 1) % count;
   }
 
-  async stopSpin(plan: SpinPlan<Texture>): Promise<void> {
+  async stopSpin(
+    plan: SpinPlan<Texture>,
+    mode: 'animated' | 'instant' = 'animated',
+  ): Promise<void> {
+    if (mode === 'instant') {
+      this.winHighlight.stop();
+      for (const [index, reel] of this.reels.entries()) {
+        reel.cancelRolling(plan[index].symbols);
+      }
+      return;
+    }
+
     await Promise.all(
       this.reels.map(async (reel, index) => {
         const stop = plan[index];

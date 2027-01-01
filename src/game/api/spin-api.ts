@@ -8,3 +8,7 @@ export interface SpinRequest {
 export interface SpinApi {
   spin(request: SpinRequest): Promise<SpinResult>;
 }
+
+export class SpinConnectionError extends Error {
+  override readonly name = 'SpinConnectionError';
+}

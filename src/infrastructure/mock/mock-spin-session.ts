@@ -1,29 +1,30 @@
 import type { SpinRequest } from '../../game/api/spin-api';
 import { GameMode, type SpinResult } from '../../game/api/spin-result';
+import type { MockSessionState } from './mock-session-snapshot';
 import { baseSpins, freeSpins } from './spin-scenario';
 
 const fixtureBet = 100;
 const awardsByScatterCount = [0, 0, 0, 5, 8, 12];
 
-interface Bonus {
-  readonly bet: number;
-  readonly remaining: number;
-  readonly total: number;
-  readonly totalWin: number;
-  readonly nextIndex: number;
-}
-
 export class MockSpinSession {
-  private nextBaseIndex = 0;
-  private bonus?: Bonus;
+  private current: MockSessionState;
 
-  constructor(private balance: number) {}
+  constructor(initial: number | MockSessionState) {
+    this.current =
+      typeof initial === 'number'
+        ? { balance: initial, nextBaseIndex: 0, bonus: null }
+        : initial;
+  }
+
+  get state(): MockSessionState {
+    return this.current;
+  }
 
   settle(request: SpinRequest): SpinResult {
-    const bonus = this.bonus;
+    const { balance, bonus, nextBaseIndex } = this.current;
     const outcome = bonus
       ? freeSpins[bonus.nextIndex]
-      : baseSpins[this.nextBaseIndex];
+      : baseSpins[nextBaseIndex];
     if (!outcome) throw new Error('Missing spin in the demo scenario.');
 
     const bet = bonus?.bet ?? request.bet;
@@ -43,14 +44,16 @@ export class MockSpinSession {
     if (awarded === undefined) throw new Error('Invalid Scatter count.');
 
     if (!bonus) {
-      this.balance += spin.win - bet;
-      this.nextBaseIndex = (this.nextBaseIndex + 1) % baseSpins.length;
       const state = { remaining: awarded, total: awarded, totalWin: 0 };
-      if (awarded) this.bonus = { ...state, bet, nextIndex: 0 };
+      this.current = {
+        balance: balance + spin.win - bet,
+        nextBaseIndex: (nextBaseIndex + 1) % baseSpins.length,
+        bonus: awarded ? { ...state, bet, nextIndex: 0 } : null,
+      };
       return {
         ...spin,
         mode: GameMode.Base,
-        balance: this.balance,
+        balance: this.current.balance,
         freeSpins: awarded ? { ...state, awarded, event: 'TRIGGER' } : null,
       };
     }
@@ -61,16 +64,17 @@ export class MockSpinSession {
       totalWin: bonus.totalWin + spin.win,
     };
     const finished = state.remaining === 0;
-    if (finished) {
-      this.balance += state.totalWin;
-      this.bonus = undefined;
-    } else {
-      this.bonus = { ...state, bet, nextIndex: bonus.nextIndex + 1 };
-    }
+    this.current = {
+      balance: finished ? balance + state.totalWin : balance,
+      nextBaseIndex,
+      bonus: finished
+        ? null
+        : { ...state, bet, nextIndex: bonus.nextIndex + 1 },
+    };
     return {
       ...spin,
       mode: GameMode.FreeSpins,
-      balance: this.balance,
+      balance: this.current.balance,
       freeSpins: {
         ...state,
         awarded,

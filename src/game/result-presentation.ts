@@ -23,18 +23,12 @@ function scatterCells(reels: SpinResult['reels']): Cell[] {
 export class ResultPresentation {
   constructor(private readonly view: ResultView) {}
 
-  async present(result: SpinResult, autoSpin = false): Promise<void> {
+  async present(result: SpinResult): Promise<void> {
     const { winLines, winType, win, freeSpins } = result;
-    const firstHighlight = winLines.length
-      ? this.view.highlightLines(winLines.map((line) => line.positions))
-      : undefined;
-
-    const showWin = winType === 'BIG_WIN' || winType === 'MEGA_WIN';
-    // An automatic spin would interrupt the first highlight on the reels.
-    if (showWin || freeSpins || autoSpin) {
-      await firstHighlight;
+    if (winLines.length) {
+      await this.view.highlightLines(winLines.map((line) => line.positions));
     }
-    if (showWin) {
+    if (winType === 'BIG_WIN' || winType === 'MEGA_WIN') {
       await this.view.showWin(winType, win);
     }
     if (freeSpins?.event === 'TRIGGER' || freeSpins?.event === 'RETRIGGER') {

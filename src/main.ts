@@ -1,6 +1,8 @@
 import { Application, Assets, Container, type Texture } from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
+import type { SpinApi } from './game/api/spin-api';
+import { ErrorPopup } from './game/error-popup';
 import {
   FreeSpinsIntroPopup,
   FreeSpinsRetriggerPopup,
@@ -13,7 +15,12 @@ import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
 import { SymbolTextures } from './game/symbol-textures';
 import { WinPopup } from './game/win-popup';
+import {
+  clientSessionStorage,
+  mockSessionStorage,
+} from './infrastructure/browser-session-storage';
 import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
+import { RetrySpinApi } from './infrastructure/retry-spin-api';
 import initialReels from './game/initial-reels.json';
 import { ReelGrid } from './slot/reels/reel-grid';
 import './style.css';
@@ -29,6 +36,7 @@ async function start(): Promise<void> {
     throw new Error('PixiJS mount point is missing.');
   }
 
+  const mockApi = new MockSpinApi(initialBalance, mockSessionStorage);
   const app = new Application();
   await app.init({
     background: '#151923',
@@ -64,7 +72,9 @@ async function start(): Promise<void> {
     showFreeSpinsRetrigger: (awarded) =>
       viewStack.show(new FreeSpinsRetriggerPopup(freeSpinsBanner, awarded)),
     showFreeSpinsSummary: (totalWin) =>
-      viewStack.show(new FreeSpinsSummaryPopup(freeSpinsBanner, totalWin)),
+      viewStack.show(new FreeSpinsSummaryPopup(freeSpinsBanner, totalWin), () =>
+        controller.confirmSummary(),
+      ),
   });
 
   grid.fit(slotWidth, reelAreaHeight);
@@ -93,8 +103,16 @@ async function start(): Promise<void> {
   });
   host.append(app.canvas);
 
+  let transport: SpinApi = mockApi;
+  if (import.meta.env.DEV) {
+    const { withSpinFaults } = await import('./dev/spin-faults');
+    transport = withSpinFaults(mockApi, hud.balanceField, viewStack, () =>
+      controller.controls.canOpenPaytable,
+    );
+  }
+
   const controller = new SpinController<Texture>(
-    new MockSpinApi(initialBalance),
+    new RetrySpinApi(transport),
     {
       updateControls: (controls) => hud.updateControls(controls),
       startSpin: () => grid.startSpin(),
@@ -105,16 +123,19 @@ async function start(): Promise<void> {
           symbols: symbols.resolve(stop.symbols),
         }));
       },
-      stopSpin: (plan) => grid.stopSpin(plan),
+      stopSpin: (plan, mode) => grid.stopSpin(plan, mode),
       accelerateStop: () => grid.accelerateStop(),
       cancelRolling: () => grid.cancelRolling(),
-      presentResult: (result, autoSpin) =>
-        presentation.present(result, autoSpin),
+      presentResult: (result) => presentation.present(result),
+      showError(failure, error) {
+        console.error('Spin failed.', error);
+        return viewStack.show(new ErrorPopup(failure));
+      },
     },
-    initialBalance,
+    mockApi.balance,
+    clientSessionStorage,
   );
 
-  hud.updateControls(controller.controls);
   hud.bindControls(
     (count) => {
       void controller.spin(count).catch((error: unknown) => {
@@ -130,6 +151,7 @@ async function start(): Promise<void> {
         });
     },
   );
+  await controller.restore();
 }
 
 void start().catch((error: unknown) => {

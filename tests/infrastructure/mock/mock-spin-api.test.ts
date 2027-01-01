@@ -1,9 +1,9 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { GameMode } from '../../game/api/spin-result';
-import anticipation from './fixtures/base/anticipation.json';
-import { MockSpinApi } from './mock-spin-api';
-import { MockSpinSession } from './mock-spin-session';
-import * as scenario from './spin-scenario';
+import { GameMode } from '../../../src/game/api/spin-result';
+import anticipation from '../../../src/infrastructure/mock/fixtures/base/anticipation.json';
+import { MockSpinApi } from '../../../src/infrastructure/mock/mock-spin-api';
+import { MockSpinSession } from '../../../src/infrastructure/mock/mock-spin-session';
+import * as scenario from '../../../src/infrastructure/mock/spin-scenario';
 
 afterEach(() => vi.restoreAllMocks());
 
