@@ -14,7 +14,10 @@ import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
 import { SymbolTextures } from './game/symbol-textures';
 import { WinPopup } from './game/win-popup';
-import { mockSessionStorage } from './infrastructure/browser-session-storage';
+import {
+  clientSessionStorage,
+  mockSessionStorage,
+} from './infrastructure/browser-session-storage';
 import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
 import { RetrySpinApi } from './infrastructure/retry-spin-api';
 import initialReels from './game/initial-reels.json';
@@ -68,7 +71,9 @@ async function start(): Promise<void> {
     showFreeSpinsRetrigger: (awarded) =>
       viewStack.show(new FreeSpinsRetriggerPopup(freeSpinsBanner, awarded)),
     showFreeSpinsSummary: (totalWin) =>
-      viewStack.show(new FreeSpinsSummaryPopup(freeSpinsBanner, totalWin)),
+      viewStack.show(new FreeSpinsSummaryPopup(freeSpinsBanner, totalWin), () =>
+        controller.confirmSummary(),
+      ),
   });
 
   grid.fit(slotWidth, reelAreaHeight);
@@ -112,17 +117,16 @@ async function start(): Promise<void> {
       stopSpin: (plan, mode) => grid.stopSpin(plan, mode),
       accelerateStop: () => grid.accelerateStop(),
       cancelRolling: () => grid.cancelRolling(),
-      presentResult: (result, autoSpin) =>
-        presentation.present(result, autoSpin),
+      presentResult: (result) => presentation.present(result),
       showError(failure, error) {
         console.error('Spin failed.', error);
         return viewStack.show(new ErrorPopup(failure));
       },
     },
     mockApi.balance,
+    clientSessionStorage,
   );
 
-  hud.updateControls(controller.controls);
   hud.bindControls(
     (count) => {
       void controller.spin(count).catch((error: unknown) => {
@@ -138,6 +142,7 @@ async function start(): Promise<void> {
         });
     },
   );
+  await controller.restore();
 }
 
 void start().catch((error: unknown) => {

@@ -31,7 +31,7 @@ export class SlotHud extends Container {
   private readonly totalWin = uiText('', 24, 0xffe2a6, true);
   private readonly totalWinField = hudField('Total Win', this.totalWin, 390);
   private readonly win = uiText('0', 24, 0xffe2a6, true);
-  private winTarget = 0;
+  private winTarget?: number;
   private winCounter?: gsap.core.Timeline;
   private readonly decreaseBet = new Button('−', 'Decrease bet', 56);
   private readonly increaseBet = new Button('+', 'Increase bet', 56);
@@ -103,11 +103,12 @@ export class SlotHud extends Container {
   private updateWin(amount: number): void {
     if (amount === this.winTarget) return;
 
+    const initial = this.winTarget === undefined;
     this.winCounter?.kill();
     this.winTarget = amount;
-    if (amount === 0) {
+    if (initial || amount === 0) {
       this.winCounter = undefined;
-      this.win.text = '0';
+      this.win.text = creditsFormat.format(amount);
       return;
     }
 

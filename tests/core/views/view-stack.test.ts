@@ -2,8 +2,8 @@ import { Container } from 'pixi.js';
 import 'pixi.js/accessibility';
 import 'pixi.js/events';
 import { expect, it, vi } from 'vitest';
-import { Popup } from './popup';
-import { ViewStack } from './view-stack';
+import { Popup } from '../../../src/core/views/popup';
+import { ViewStack } from '../../../src/core/views/view-stack';
 
 class TestPopup extends Popup<string> {
   dismiss(value = 'ok'): void {

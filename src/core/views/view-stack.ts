@@ -83,7 +83,10 @@ export class ViewStack extends Container {
     }
   }
 
-  async show<TResult>(popup: Popup<TResult>): Promise<TResult> {
+  async show<TResult>(
+    popup: Popup<TResult>,
+    onConfirm?: (result: TResult) => void,
+  ): Promise<TResult> {
     if (this.destroyed || popup.destroyed || popup.parent) {
       throw new Error('ViewStack requires a live stack and a new popup.');
     }
@@ -99,6 +102,7 @@ export class ViewStack extends Container {
       this.syncLayers();
       const result = await popup.result;
       this.syncLayers();
+      onConfirm?.(result);
 
       // An automatic close can be requested while another popup is on top.
       while (!this.destroyed && this.top && this.top !== popup) {
