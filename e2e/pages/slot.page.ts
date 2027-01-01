@@ -200,9 +200,12 @@ export class SlotPage {
   }
 
   async setNextSpinFault(fault: SpinFault): Promise<void> {
-    const balance = await this.centerOf('balance');
-    for (let i = 0; i < 3; i++) await this.pressAt(balance);
-    await expect.poll(() => this.isAvailable(fault)).toBe(true);
+    await this.press('balance');
+    await expect
+      .poll(() => this.isAvailable(fault), {
+        message: `Waiting for the DEV fault menu option "${fault}" after pressing balance`,
+      })
+      .toBe(true);
     await this.press(fault);
     await this.waitForPopupToClose();
   }

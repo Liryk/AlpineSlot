@@ -44,6 +44,8 @@ export function withSpinFaults(
 ): SpinApi {
   let selected: Option = options[0];
   let remaining = 0;
+  // E2E setup must not depend on the time between input events on CI.
+  const tapsToOpen = import.meta.env.MODE === 'e2e' ? 1 : 3;
   let taps = 0;
   let lastTap = 0;
 
@@ -54,7 +56,7 @@ export function withSpinFaults(
     const now = performance.now();
     taps = now - lastTap < 400 ? taps + 1 : 1;
     lastTap = now;
-    if (taps < 3) return;
+    if (taps < tapsToOpen) return;
     taps = 0;
     void stack
       .show(new FaultMenu(selected), (option) => {
