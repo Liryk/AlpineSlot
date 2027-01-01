@@ -1,75 +1,129 @@
 import type { gsap } from 'gsap';
-import { Container, Graphics, type Text } from 'pixi.js';
+import {
+  Container,
+  NineSliceSprite,
+  Sprite,
+  type Text,
+  type Texture,
+} from 'pixi.js';
 import type { AutoSpinCount, SpinControls } from '../spin-controller';
 import { Button, uiText } from '../ui/controls';
 import { createWinCounter, creditsFormat } from '../ui/win-counter';
 import { AutoSpinMenu } from './auto-spin-menu';
 import { SpinButton } from './spin-button';
 
-const width = 744;
-const height = 76;
-const betX = 340;
-const freeSpinsBetX = 286;
+const controlsWidth = 744;
+const betX = 106;
+const freeSpinsBetX = 60;
 
-function hudField(label: string, value: Text, x: number): Container {
+interface HudTextures {
+  infoButton: Texture;
+  betButton: Texture;
+  betDisplay: Texture;
+  winDisplay: Texture;
+  spinButton: Texture;
+}
+
+function betDisplay(texture: Texture, label: string, value: Text): Container {
   const field = new Container();
-  const caption = uiText(label, 16, 0xb8c2d6);
-  field.x = x;
-  caption.y = 23;
-  value.y = 50;
-  field.addChild(caption, value);
+  const face = new Sprite({ texture, width: 92, height: 60 });
+  const caption = uiText(label, 10, 0xc3d4e5, true);
+  caption.position.set(50, 22);
+  value.position.set(50, 38);
+  field.addChild(face, caption, value);
   return field;
 }
 
 export class SlotHud extends Container {
-  private readonly paytable = new Button('Paytable', 'Paytable', 108, {
-    fontSize: 20,
-  });
-  private readonly balance = uiText('', 24, 0xffffff, true);
-  readonly balanceField = hudField('Balance', this.balance, 182);
-  private readonly bet = uiText('', 24, 0xffffff, true);
-  private readonly betField = hudField('Bet', this.bet, betX);
-  private readonly totalWin = uiText('', 24, 0xffe2a6, true);
-  private readonly totalWinField = hudField('Total Win', this.totalWin, 390);
-  private readonly win = uiText('0', 24, 0xffe2a6, true);
+  private readonly panel: NineSliceSprite;
+  private readonly paytable: Button;
+  private readonly balance = uiText('', 13, 0xc3d4e5, true);
+  readonly balanceField = new Container();
+  private readonly bet = uiText('', 18, 0xffffff, true);
+  private readonly betField: Container;
+  private readonly totalWin = uiText('', 16, 0xffe2a6, true);
+  private readonly totalWinField: Container;
+  private readonly win = uiText('0', 21, 0xffe2a6, true);
   private winTarget?: number;
   private winCounter?: gsap.core.Timeline;
-  private readonly decreaseBet = new Button('−', 'Decrease bet', 56);
-  private readonly increaseBet = new Button('+', 'Increase bet', 56);
-  private readonly spin = new SpinButton();
+  private readonly decreaseBet: Button;
+  private readonly increaseBet: Button;
+  private readonly spin: SpinButton;
   private readonly autoSpinMenu = new AutoSpinMenu();
 
-  constructor() {
+  constructor(panelTexture: Texture, textures: HudTextures) {
     super();
     this.once('destroyed', () => {
       this.winCounter?.kill();
     });
 
-    const background = new Graphics()
-      .roundRect(0, 0, width, height, 12)
-      .fill(0x20283a);
-    this.totalWinField.visible = false;
+    this.panel = new NineSliceSprite(panelTexture);
+    this.panel.eventMode = 'none';
 
-    this.paytable.position.set(12, 8);
-    this.decreaseBet.position.set(244, 8);
-    this.increaseBet.position.set(380, 8);
-    this.spin.position.set(564, 8);
+    this.paytable = new Button('', 'Paytable', 50, {
+      texture: textures.infoButton,
+    });
+    const betButtonOptions = { texture: textures.betButton };
+    this.decreaseBet = new Button('−', 'Decrease bet', 42, betButtonOptions);
+    this.increaseBet = new Button('+', 'Increase bet', 42, betButtonOptions);
+    this.betField = betDisplay(textures.betDisplay, 'TOTAL BET', this.bet);
+    this.totalWinField = betDisplay(
+      textures.betDisplay,
+      'TOTAL WIN',
+      this.totalWin,
+    );
+    this.totalWinField.visible = false;
+    this.spin = new SpinButton(textures.spinButton);
+
+    const winDisplay = new Sprite({
+      texture: textures.winDisplay,
+      anchor: { x: 0.5, y: 0 },
+      width: 232,
+      height: 68,
+    });
+    const center = controlsWidth / 2;
+    const winCaption = uiText('WIN', 10, 0xc3d4e5, true);
+    winDisplay.position.set(center, 4);
+    winCaption.position.set(center, 22);
+    this.win.position.set(center, 37);
+    this.balanceField.position.set(center, 53);
+    this.balanceField.addChild(this.balance);
+
+    this.paytable.position.set(0, 8);
+    this.decreaseBet.position.set(60, 8);
+    this.betField.position.set(betX, 8);
+    this.increaseBet.position.set(202, 8);
+    this.totalWinField.position.set(157, 8);
+    this.spin.position.set(controlsWidth - this.spin.width, 8);
     this.autoSpinMenu.position.set(
       this.spin.x + this.spin.width / 2,
       this.spin.y - 10,
     );
 
     this.addChild(
-      background,
+      this.panel,
       this.paytable,
-      this.balanceField,
-      this.betField,
       this.decreaseBet,
+      this.betField,
       this.increaseBet,
       this.totalWinField,
-      hudField('Win', this.win, 500),
+      winDisplay,
+      winCaption,
+      this.win,
+      this.balanceField,
       this.spin,
       this.autoSpinMenu,
+    );
+  }
+
+  fit(width: number, height: number, sceneScale: number): void {
+    const scale = Math.min(sceneScale, width / this.panel.texture.width);
+    this.scale.set(scale);
+    this.panel.width = width / scale;
+    this.panel.x = (controlsWidth - this.panel.width) / 2;
+    this.position.set(
+      (width - controlsWidth * scale) / 2,
+      height - this.panel.height * scale,
     );
   }
 
@@ -133,7 +187,7 @@ export class SlotHud extends Container {
 
   updateControls(controls: SpinControls): void {
     this.closeAutoSpinMenu();
-    this.balance.text = creditsFormat.format(controls.balance);
+    this.balance.text = `BALANCE  ${creditsFormat.format(controls.balance)}`;
     this.bet.text = creditsFormat.format(controls.bet);
     this.updateFreeSpins(controls.freeSpins);
     this.updateWin(controls.win);

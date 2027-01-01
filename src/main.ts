@@ -1,4 +1,11 @@
-import { Application, Assets, Container, type Texture } from 'pixi.js';
+import {
+  Application,
+  Assets,
+  Container,
+  Sprite,
+  type Spritesheet,
+  type Texture,
+} from 'pixi.js';
 import 'pixi.js/accessibility';
 import { ViewStack } from './core/views/view-stack';
 import type { SpinApi } from './game/api/spin-api';
@@ -10,6 +17,7 @@ import {
 } from './game/free-spins-popups';
 import { SlotHud } from './game/hud/slot-hud';
 import { PaytablePopup } from './game/paytable-popup';
+import { createReelFrame } from './game/reel-frame';
 import { ResultPresentation } from './game/result-presentation';
 import { SpinController } from './game/spin-controller';
 import { SpinPlanBuilder } from './game/spin-plan-builder';
@@ -23,12 +31,10 @@ import { MockSpinApi } from './infrastructure/mock/mock-spin-api';
 import { RetrySpinApi } from './infrastructure/retry-spin-api';
 import initialReels from './game/initial-reels.json';
 import { ReelGrid } from './slot/reels/reel-grid';
-import './style.css';
 
 const initialBalance = 1_000;
 const slotWidth = 792;
 const reelAreaHeight = 492;
-const bottomPadding = 24;
 const host = document.querySelector<HTMLElement>('#app');
 
 async function start(): Promise<void> {
@@ -39,23 +45,50 @@ async function start(): Promise<void> {
   const mockApi = new MockSpinApi(initialBalance, mockSessionStorage);
   const app = new Application();
   await app.init({
+    autoStart: false,
+    autoDensity: true,
+    resolution: Math.min(Math.max(window.devicePixelRatio, 1), 2),
     background: '#151923',
     resizeTo: host,
   });
 
   const planBuilder = new SpinPlanBuilder();
-  const popupAssets = `${import.meta.env.BASE_URL}assets/popups`;
-  const [symbols, paytable, bigWin, megaWin, freeSpinsBanner] =
-    await Promise.all([
-      SymbolTextures.load(),
-      Assets.load<Texture>(`${popupAssets}/paytable.png`),
-      Assets.load<Texture>(`${popupAssets}/big-win.png`),
-      Assets.load<Texture>(`${popupAssets}/mega-win.png`),
-      Assets.load<Texture>(`${popupAssets}/free-spins.png`),
-    ]);
+  const assets = `${import.meta.env.BASE_URL}assets`;
+  const popupAssets = `${assets}/popups`;
+  const hudAssets = `${assets}/hud`;
+  const [
+    symbols,
+    paytable,
+    bigWin,
+    megaWin,
+    freeSpinsBanner,
+    alpineTexture,
+    hudSheet,
+    hudControls,
+  ] = await Promise.all([
+    SymbolTextures.load(),
+    Assets.load<Texture>(`${popupAssets}/paytable.png`),
+    Assets.load<Texture>(`${popupAssets}/big-win.png`),
+    Assets.load<Texture>(`${popupAssets}/mega-win.png`),
+    Assets.load<Texture>(`${popupAssets}/free-spins.png`),
+    Assets.load<Texture>(`${assets}/backgrounds/alpine-dawn.jpg`),
+    Assets.load<Spritesheet>(`${hudAssets}/alpine-panel.json`),
+    Assets.load<Spritesheet>(`${hudAssets}/alpine-controls.json`),
+  ]);
+  const backdrop = new Sprite(alpineTexture);
+  backdrop.anchor.set(0.5, 0);
+  backdrop.eventMode = 'none';
+
   const textures = initialReels.reels.map((reel) => symbols.resolve(reel));
   const grid = new ReelGrid(textures, symbols.rollingTextures);
-  const hud = new SlotHud();
+  const panelTexture = hudSheet.textures['alpine-panel'];
+  const hud = new SlotHud(panelTexture, {
+    infoButton: hudControls.textures['info-button'],
+    betButton: hudControls.textures['bet-button'],
+    betDisplay: hudControls.textures['bet-display'],
+    winDisplay: hudControls.textures['win-balance-display'],
+    spinButton: hudControls.textures['spin-button'],
+  });
   const scene = new Container();
   const viewStack = new ViewStack(scene, (paused) => {
     grid.setWinHighlightPaused(paused);
@@ -78,20 +111,31 @@ async function start(): Promise<void> {
   });
 
   grid.fit(slotWidth, reelAreaHeight);
-  hud.position.set((slotWidth - hud.width) / 2, reelAreaHeight);
-  scene.addChild(grid, hud);
-  app.stage.addChild(scene, viewStack);
+  const reelFrame = createReelFrame(grid.width, grid.height);
+  reelFrame.position.copyFrom(grid.position);
+  const reels = new Container();
+  reels.addChild(reelFrame, grid);
+  scene.addChild(reels, hud);
+  app.stage.addChild(backdrop, scene, viewStack);
   app.stage.eventMode = 'static';
   app.stage.hitArea = app.screen;
   app.stage.on('pointertap', () => hud.closeAutoSpinMenu());
 
-  const slotHeight = reelAreaHeight + hud.height + bottomPadding;
+  const slotHeight = reelAreaHeight + panelTexture.height;
   const fitScene = (width: number, height: number): void => {
+    if (width <= 0 || height <= 0) return;
+
+    backdrop.scale.set(
+      Math.max(width / alpineTexture.width, height / alpineTexture.height),
+    );
+    backdrop.x = width / 2;
+
     const scale = Math.min(width / slotWidth, height / slotHeight);
-    scene.scale.set(scale);
-    scene.position.set(
+    hud.fit(width, height, scale);
+    reels.scale.set(scale);
+    reels.position.set(
       (width - slotWidth * scale) / 2,
-      (height - slotHeight * scale) / 2,
+      (hud.y - reelAreaHeight * scale) / 2,
     );
     viewStack.resize(width, height, scale);
   };
@@ -101,20 +145,29 @@ async function start(): Promise<void> {
   app.canvas.addEventListener('contextmenu', (event) => {
     if (event.pointerType === 'touch') event.preventDefault();
   });
-  host.append(app.canvas);
 
   let transport: SpinApi = mockApi;
   if (import.meta.env.DEV) {
     const { withSpinFaults } = await import('./dev/spin-faults');
-    transport = withSpinFaults(mockApi, hud.balanceField, viewStack, () =>
-      controller.controls.canOpenPaytable,
+    transport = withSpinFaults(
+      mockApi,
+      hud.balanceField,
+      viewStack,
+      () => controller.controls.canOpenPaytable,
     );
   }
 
   const controller = new SpinController<Texture>(
     new RetrySpinApi(transport),
     {
-      updateControls: (controls) => hud.updateControls(controls),
+      updateControls(controls) {
+        hud.updateControls(controls);
+        if (!controls.isRestoring && !app.canvas.isConnected) {
+          host.replaceChildren(app.canvas);
+          app.render();
+          app.start();
+        }
+      },
       startSpin: () => grid.startSpin(),
       prepareStop(result) {
         const plan = planBuilder.build(result);

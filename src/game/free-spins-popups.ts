@@ -45,7 +45,6 @@ export class FreeSpinsSummaryPopup extends FreeSpinsPopup {
     super(texture, credits);
 
     const caption = uiText('TOTAL WIN', 16, 0xffffff, true);
-    caption.resolution = 2;
     caption.style.letterSpacing = 2;
     caption.position.set(this.amount.x, this.amount.y - 16);
     this.amount.style.fontSize = 34;
